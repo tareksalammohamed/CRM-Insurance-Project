@@ -83,15 +83,17 @@ export async function fetchBranchRoleMap(
   asOfMonth?: string | null,
 ): Promise<Map<string, BranchRoleInfo>> {
   if (!branchId || userIds.length === 0) return new Map();
+  const now = new Date();
+  const effectiveMonth = asOfMonth ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 
   const result = await (requireFresh ? freshDalRead : dalRead)(
-    `branchRoleMap:${branchId}:${asOfMonth ?? 'current'}:${userIds.slice().sort().join(',')}`,
+    `branchRoleMap:${branchId}:${effectiveMonth}:${userIds.slice().sort().join(',')}`,
     async () => {
       const data = await fetchAllRows((from, to) => {
         let query = supabase.from('user_branch_roles')
           .select('user_id, role, manager_id', { count: 'exact' })
           .eq('branch_id', branchId).in('user_id', userIds);
-        if (asOfMonth) query = query.lte('valid_from_month', asOfMonth).or('valid_to_month.is.null,valid_to_month.gt.' + asOfMonth);
+        query = query.lte('valid_from_month', effectiveMonth).or('valid_to_month.is.null,valid_to_month.gt.' + effectiveMonth);
         return query.order('id').range(from, to);
       });
       return (data || []) as { user_id: string; role: UserRole; manager_id: string | null }[];
