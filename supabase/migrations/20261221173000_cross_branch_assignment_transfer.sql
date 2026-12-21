@@ -337,11 +337,11 @@ BEGIN
 
         INSERT INTO public.user_branch_roles (
           user_id, branch_id, role, manager_id, manager_assignment_group_id,
-          is_primary, assignment_group_id, assignment_name, valid_from_month, target
+          is_primary, assignment_group_id, assignment_name, valid_from_month, valid_to_month, target
         ) VALUES (
           v_row.user_id, p_new_branch_id, v_row.role, p_new_manager_id,
           p_new_manager_assignment_group_id, v_row.is_primary,
-          v_row.assignment_group_id, v_row.assignment_name, v_month, v_row.target
+          v_row.assignment_group_id, v_row.assignment_name, v_month, v_row.valid_to_month, v_row.target
         )
         RETURNING id INTO v_new_id;
       END IF;
@@ -359,11 +359,11 @@ BEGIN
 
         INSERT INTO public.user_branch_roles (
           user_id, branch_id, role, manager_id, manager_assignment_group_id,
-          is_primary, assignment_group_id, assignment_name, valid_from_month, target
+          is_primary, assignment_group_id, assignment_name, valid_from_month, valid_to_month, target
         ) VALUES (
           v_row.user_id, p_new_branch_id, v_row.role, v_row.manager_id,
           v_row.manager_assignment_group_id, v_row.is_primary,
-          v_row.assignment_group_id, v_row.assignment_name, v_month, v_row.target
+          v_row.assignment_group_id, v_row.assignment_name, v_month, v_row.valid_to_month, v_row.target
         )
         RETURNING id INTO v_new_id;
       END IF;
