@@ -357,7 +357,7 @@ export async function fetchYear2Report(
       // فلتر الفرع هنا مبني على الوثيقة نفسها (policy.branch_id)، نفس مبدأ
       // فلتر الفرع فى تحصيلات السنة الأولى — !inner ضروري عشان نقدر نفلتر
       // على عمود من جدول مرتبط
-      let query = supabase
+      const query = supabase
         .from('year2_payments')
         .select(
           branchId
