@@ -190,8 +190,8 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
         .select('id, start_date, assignment_group_id')
         .eq('status', 'active')
         .lte('start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PoliciesQuery = branchAssignmentIds?.length
-        ? year2PoliciesQuery.in('assignment_group_id', branchAssignmentIds)
+      if (branchId) year2PoliciesQuery = todayBranchAssignmentIds?.length
+        ? year2PoliciesQuery.in('assignment_group_id', todayBranchAssignmentIds)
         : year2PoliciesQuery.eq('id', '00000000-0000-0000-0000-000000000000');
 
       let year2PaymentsQuery = supabase
@@ -200,8 +200,8 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
         .eq('is_cancelled', false)
         .eq('policy.status', 'active')
         .lte('policy.start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PaymentsQuery = branchAssignmentIds?.length
-        ? year2PaymentsQuery.in('policy.assignment_group_id', branchAssignmentIds)
+      if (branchId) year2PaymentsQuery = todayBranchAssignmentIds?.length
+        ? year2PaymentsQuery.in('policy.assignment_group_id', todayBranchAssignmentIds)
         : year2PaymentsQuery.eq('policy.id', '00000000-0000-0000-0000-000000000000');
 
       const [dueRes, totalDueRes, collectedRes, collectedMonthRes, year2PoliciesRes, year2PaymentsRes] = await Promise.all([
