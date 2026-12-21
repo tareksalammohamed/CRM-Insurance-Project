@@ -155,7 +155,7 @@ export function UserFormModal({
 
             {/* Target */}
             <div className="form-group">
-              <label className="input-label">التارجت الشهري</label>
+              <label className="input-label">مستهدف الوضع الأساسي الشهري</label>
               <div className="relative">
                 <input
                   {...register('target', { valueAsNumber: true })}

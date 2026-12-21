@@ -304,7 +304,8 @@ export function Users() {
     return () => { cancelled = true; };
   }, [editingUser, selectedManagerId]);
 
-  const managerHasMultipleBranches = managerBranches.length > 1;
+  const uniqueManagerBranches = Array.from(new Map(managerBranches.map((row) => [row.branch_id, row])).values());
+  const managerHasMultipleBranches = uniqueManagerBranches.length > 1;
 
   // ── guard ──────────────────────────────────────────────
   if (!canManage) {
@@ -407,7 +408,7 @@ export function Users() {
           selectedRole={selectedRole}
           allowedManagers={allowedManagers}
           allowedRoles={allowedRoles}
-          managerBranches={managerHasMultipleBranches ? managerBranches : []}
+          managerBranches={managerHasMultipleBranches ? uniqueManagerBranches : []}
           onSubmit={onSubmit}
           onClose={closeModal}
         />

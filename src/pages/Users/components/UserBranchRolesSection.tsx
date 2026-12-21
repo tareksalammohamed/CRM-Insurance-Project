@@ -131,6 +131,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         managerAssignmentGroupId: editManagerAssignmentGroupId || null,
         assignmentName: editAssignmentName,
         target: Number(editTarget) || 0,
+        isPrimary: r.is_primary,
       });
       setEditingId(null);
       await load();
