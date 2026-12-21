@@ -8,6 +8,7 @@ import {
 } from 'date-fns';
 import type { Year2Payment, Year2EligiblePolicy, Year2ReportRow, PrintPeriodType, Year2QuickFilter, Year2CollectionStatus } from './types';
 import { dalRead, readStatusMessage } from '../../../lib/dataAccessLayer';
+import { fetchBranchAssignmentPeriods, assignmentBelongsToBranchAtMonth } from '../../../lib/branchHierarchy';
 
 const PAGE_SIZE = 10;
 
@@ -361,14 +362,13 @@ export async function fetchYear2Report(
         .gte('payment_date', start)
         .lte('payment_date', end);
 
-      if (branchId) {
-        query = query.eq('policy.branch_id', branchId);
-      }
-
       const { data, error } = await query.order('payment_date', { ascending: true });
 
       if (error) throw error;
-      return (data as unknown as Year2ReportRow[]) || [];
+      const rows = (data as unknown as Year2ReportRow[]) || [];
+      return branchPeriods
+        ? rows.filter((row: any) => assignmentBelongsToBranchAtMonth(row.policy?.assignment_group_id, format(startOfMonth(new Date(row.payment_month || row.payment_date)), 'yyyy-MM-dd'), branchPeriods))
+        : rows;
     },
     { emptyValue: [] as Year2ReportRow[] },
   );
