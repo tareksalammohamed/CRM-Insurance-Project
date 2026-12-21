@@ -23,3 +23,7 @@ export function filterByAssignmentGroup<T>(
       });
 }
 
+
+export function hasEmptyAssignmentScope(assignmentGroupIds?: string[]): boolean {
+  return assignmentGroupIds !== undefined && assignmentGroupIds.length === 0;
+}
