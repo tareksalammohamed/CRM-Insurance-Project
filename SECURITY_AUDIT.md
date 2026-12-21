@@ -101,3 +101,10 @@
 [1]: https://supabase.com/docs/guides/database/database-linter "Supabase Database Linter"
 [2]: https://supabase.com/docs/guides/database/functions "Supabase Database Functions"
 [3]: https://supabase.com/docs/guides/auth/password-security "Supabase Password Security"
+
+
+## December 21 database reconciliation
+
+- Anonymous execution was revoked from `get_my_profile()`; the function remains available to authenticated users and `service_role` only.
+- `get_email_by_phone()` remains intentionally exposed for phone-based login and is the remaining anonymous SECURITY DEFINER finding. Keep rate limiting and phone-login abuse controls in place.
+- `user_branch_roles` now has validated constraints for stable assignment identity, manager-assignment pairing, and valid effective-date ranges.
