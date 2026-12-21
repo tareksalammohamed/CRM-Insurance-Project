@@ -101,3 +101,53 @@ export async function fetchBranchRoleMap(
 
   return new Map(result.data.map((r) => [r.user_id, { role: r.role, manager_id: r.manager_id }]));
 }
+
+export interface BranchAssignmentPeriod {
+  assignment_group_id: string;
+  valid_from_month: string;
+  valid_to_month: string | null;
+}
+
+/** Dated branch ownership for assignment groups, used by historical financial views. */
+export async function fetchBranchAssignmentPeriods(
+  branchId: string,
+  startMonth: string,
+  endMonth: string,
+): Promise<BranchAssignmentPeriod[]> {
+  return fetchAllRows((from, to) => supabase
+    .from('user_branch_roles')
+    .select('assignment_group_id, valid_from_month, valid_to_month', { count: 'exact' })
+    .eq('branch_id', branchId)
+    .lte('valid_from_month', endMonth)
+    .or('valid_to_month.is.null,valid_to_month.gt.' + startMonth)
+    .order('assignment_group_id')
+    .range(from, to)) as Promise<BranchAssignmentPeriod[]>;
+}
+
+export async function fetchBranchAssignmentGroupIdsAtMonth(
+  branchId: string,
+  monthStart: string,
+): Promise<string[]> {
+  const rows = await fetchAllRows((from, to) => supabase
+    .from('user_branch_roles')
+    .select('assignment_group_id', { count: 'exact' })
+    .eq('branch_id', branchId)
+    .lte('valid_from_month', monthStart)
+    .or('valid_to_month.is.null,valid_to_month.gt.' + monthStart)
+    .order('assignment_group_id')
+    .range(from, to));
+  return Array.from(new Set((rows || []).map((row: any) => row.assignment_group_id).filter(Boolean)));
+}
+
+export function assignmentBelongsToBranchAtMonth(
+  assignmentGroupId: string | null | undefined,
+  monthStart: string,
+  periods: BranchAssignmentPeriod[],
+): boolean {
+  if (!assignmentGroupId) return false;
+  return periods.some((period) =>
+    period.assignment_group_id === assignmentGroupId &&
+    period.valid_from_month <= monthStart &&
+    (!period.valid_to_month || period.valid_to_month > monthStart)
+  );
+}
