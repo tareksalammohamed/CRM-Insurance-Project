@@ -348,6 +348,12 @@ export async function fetchYear2Report(
   const result = await dalRead(
     `year2:report:${periodType}:${start}:${end}:${branchId ?? 'none'}`,
     async () => {
+      const startMonth = format(startOfMonth(new Date(start)), 'yyyy-MM-dd');
+      const endMonth = format(startOfMonth(new Date(end)), 'yyyy-MM-dd');
+      const branchPeriods = branchId
+        ? await fetchBranchAssignmentPeriods(branchId, startMonth, endMonth)
+        : null;
+      // Historical branch ownership is resolved from the assignment version active in payment_month.
       // فلتر الفرع هنا مبني على الوثيقة نفسها (policy.branch_id)، نفس مبدأ
       // فلتر الفرع فى تحصيلات السنة الأولى — !inner ضروري عشان نقدر نفلتر
       // على عمود من جدول مرتبط
