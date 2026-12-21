@@ -1,0 +1,5 @@
+-- Historical migration ledger entry.
+-- The corrected sync_primary_branch_role() implementation is defined by
+-- 20261221132310_assignment_target_sync_and_transfer.sql during a clean replay.
+-- The production database already records this version as applied; this file is
+-- intentionally a no-op so local and remote migration histories stay aligned.
