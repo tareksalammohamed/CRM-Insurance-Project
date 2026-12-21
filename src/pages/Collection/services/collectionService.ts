@@ -172,12 +172,17 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
         ? await fetchBranchAssignmentGroupIdsAtMonth(branchId, monthStartStr)
         : null;
       const branchAssignmentSet = branchAssignmentIds ? new Set(branchAssignmentIds) : null;
+      const currentMonthStart = format(startOfMonth(now), 'yyyy-MM-dd');
+      const todayBranchAssignmentIds = branchId && currentMonthStart !== monthStartStr
+        ? await fetchBranchAssignmentGroupIdsAtMonth(branchId, currentMonthStart)
+        : branchAssignmentIds;
+      const todayBranchAssignmentSet = todayBranchAssignmentIds ? new Set(todayBranchAssignmentIds) : null;
       const installmentsBranchSelect = branchId ? ', policy:policy_id!inner(assignment_group_id,status)' : ', policy:policy_id!inner(status)';
       const paymentsBranchSelect = branchId ? ', installment:installment_id!inner(policy:policy_id!inner(assignment_group_id,status))' : ', installment:installment_id!inner(policy:policy_id!inner(status))';
-      const matchesBranch = (row: any, path: 'policy' | 'installment'): boolean => {
+      const matchesBranch = (row: any, path: 'policy' | 'installment', assignmentSet = branchAssignmentSet): boolean => {
         if (!branchId) return true;
         const groupId = path === 'policy' ? row.policy?.assignment_group_id : row.installment?.policy?.assignment_group_id;
-        return !!groupId && !!branchAssignmentSet?.has(groupId);
+        return !!groupId && !!assignmentSet?.has(groupId);
       };
 
       let year2PoliciesQuery = supabase
@@ -185,7 +190,9 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
         .select('id, start_date, assignment_group_id')
         .eq('status', 'active')
         .lte('start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PoliciesQuery = year2PoliciesQuery.in('assignment_group_id', branchAssignmentIds || []);
+      if (branchId) year2PoliciesQuery = branchAssignmentIds?.length
+        ? year2PoliciesQuery.in('assignment_group_id', branchAssignmentIds)
+        : year2PoliciesQuery.eq('id', '00000000-0000-0000-0000-000000000000');
 
       let year2PaymentsQuery = supabase
         .from('year2_payments')
@@ -193,7 +200,9 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
         .eq('is_cancelled', false)
         .eq('policy.status', 'active')
         .lte('policy.start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PaymentsQuery = year2PaymentsQuery.in('policy.assignment_group_id', branchAssignmentIds || []);
+      if (branchId) year2PaymentsQuery = branchAssignmentIds?.length
+        ? year2PaymentsQuery.in('policy.assignment_group_id', branchAssignmentIds)
+        : year2PaymentsQuery.eq('policy.id', '00000000-0000-0000-0000-000000000000');
 
       const [dueRes, totalDueRes, collectedRes, collectedMonthRes, year2PoliciesRes, year2PaymentsRes] = await Promise.all([
         // نفس منطق فلتر "الشهر" السريع بالضبط: status='pending' وتاريخ الاستحقاق
@@ -241,7 +250,7 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
 
       const dueRows = (dueRes.data || []).filter((r: any) => matchesBranch(r, 'policy'));
       const totalDueRows = (totalDueRes.data || []).filter((r: any) => matchesBranch(r, 'policy'));
-      const collectedRows = (collectedRes.data || []).filter((r: any) => matchesBranch(r, 'installment'));
+      const collectedRows = (collectedRes.data || []).filter((r: any) => matchesBranch(r, 'installment', todayBranchAssignmentSet));
       const collectedMonthRows = (collectedMonthRes.data || []).filter((r: any) => matchesBranch(r, 'installment'));
 
       const dueMonthAmount = dueRows.reduce((sum, r: any) => sum + Number(r.amount), 0);
