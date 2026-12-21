@@ -22,6 +22,7 @@ export interface SupervisoryPerformanceUser {
   target: number | null;
   is_active: boolean;
   deleted_at?: string | null;
+  activity_user_id?: string;
 }
 
 export interface SupervisoryPerformanceNode {
@@ -133,7 +134,7 @@ export function computeSupervisoryPerformanceReport(
     const user = users.get(id)!;
     const agentIds = getAgentIdsUnder(id);
     const activity = computeActivityScore(
-      aggregateEntries(agentIds.flatMap((agentId) => statsByAgent.get(agentId) || [])),
+      aggregateEntries(agentIds.flatMap((agentId) => statsByAgent.get(users.get(agentId)?.activity_user_id || agentId) || [])),
       activityTargets,
     );
     const achieved = getAchieved(id);

@@ -298,7 +298,7 @@ export function Reports() {
     // الثلاثة مستقلون (لا يعتمد أي منهم على نتيجة الآخر) — تنفيذهم بالتوازي
     // بدل التسلسل يقلّل زمن التحميل دون أي تغيير فى النتيجة
     const [agents, payments, dailyStats] = await Promise.all([
-      fetchAgentsForReport(userIds, assignmentGroupIds),
+      fetchAgentsForReport(userIds, assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')),
       fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
@@ -314,7 +314,7 @@ export function Reports() {
   };
 
   const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds);
+    const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd'));
     const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
 
@@ -332,16 +332,17 @@ export function Reports() {
 
   const loadSupervisoryPerformanceReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const [users, payments, dailyStats] = await Promise.all([
-      fetchSupervisoryPerformanceUsers(userIds, currentBranchId),
+      fetchSupervisoryPerformanceUsers(userIds, currentBranchId, assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')),
       fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
-    const result = computeSupervisoryPerformanceReport(users, payments, dailyStats, activityTargets ?? undefined);
+    const scopedPayments = assignmentGroupIds !== undefined ? payments.map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
+    const result = computeSupervisoryPerformanceReport(users, scopedPayments, dailyStats, activityTargets ?? undefined);
     return { data: result.data, chartData: result.chartData };
   };
 
   const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds);
+    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd'));
     const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'));
     const { details } = computeTeamPerformanceReport(performance, 'المراقب');
 

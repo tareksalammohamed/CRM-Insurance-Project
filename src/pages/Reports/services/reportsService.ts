@@ -134,7 +134,7 @@ export async function fetchInstallmentsDueInRange(userIds: string[], start: Date
   return result.data;
 }
 
-export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds?: string[]) {
+export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
     `reports:agentsForReport:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
     async () => {
@@ -143,6 +143,8 @@ export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds
           .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
           .in('assignment_group_id', assignmentGroupIds)
           .in('role', ['agent', 'premium_agent'])
+          .lte('valid_from_month', monthStart || format(new Date(), 'yyyy-MM-dd'))
+          .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart || format(new Date(), 'yyyy-MM-dd')}`)
           .order('assignment_group_id').range(from, to));
         return (rows || []).filter((r: any) => r.user?.is_active && !r.user?.deleted_at)
           .map((r: any) => ({ id: r.user_id, name: r.user?.name || '', target: Number(r.target || 0) }));
@@ -199,10 +201,28 @@ export async function fetchUsersInSubtree(userIds: string[]) {
   return result.data;
 }
 
-export async function fetchSupervisoryPerformanceUsers(userIds: string[], branchId: string | null = null) {
+export async function fetchSupervisoryPerformanceUsers(userIds: string[], branchId: string | null = null, assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
     `reports:supervisoryPerformanceUsers:v1:${userIds.slice().sort().join(',')}:${branchId || 'all'}`,
     async () => {
+      if (assignmentGroupIds !== undefined) {
+        const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+          .select('assignment_group_id, manager_assignment_group_id, user_id, role, target, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
+          .in('assignment_group_id', assignmentGroupIds)
+          .lte('valid_from_month', monthStart || format(new Date(), 'yyyy-MM-dd'))
+          .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart || format(new Date(), 'yyyy-MM-dd')}`)
+          .order('assignment_group_id').range(from, to));
+        return (rows || []).map((r: any) => ({
+          id: r.assignment_group_id,
+          name: r.user?.name || '',
+          role: r.role,
+          manager_id: r.manager_assignment_group_id,
+          target: Number(r.target || 0),
+          is_active: r.user?.is_active ?? true,
+          deleted_at: r.user?.deleted_at ?? null,
+          activity_user_id: r.user_id,
+        }));
+      }
       const data = await fetchAllRows((from, to) => supabase
         .from('users')
         .select('id, name, role, manager_id, target, is_active, deleted_at', { count: 'exact' })
@@ -221,7 +241,7 @@ export async function fetchSupervisoryPerformanceUsers(userIds: string[], branch
   return result.data;
 }
 
-export async function fetchUsersByRole(userIds: string[], roles: string[], assignmentGroupIds?: string[]) {
+export async function fetchUsersByRole(userIds: string[], roles: string[], assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
     `reports:usersByRole:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}`,
     async () => {
@@ -230,6 +250,8 @@ export async function fetchUsersByRole(userIds: string[], roles: string[], assig
           .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
           .in('assignment_group_id', assignmentGroupIds)
           .in('role', roles)
+          .lte('valid_from_month', monthStart || format(new Date(), 'yyyy-MM-dd'))
+          .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart || format(new Date(), 'yyyy-MM-dd')}`)
           .order('assignment_group_id').range(from, to));
         return (rows || []).filter((r: any) => r.user?.is_active && !r.user?.deleted_at)
           .map((r: any) => ({ id: r.assignment_group_id, user_id: r.user_id, name: r.user?.name || '', target: Number(r.target || 0), role: r.role }));
@@ -283,7 +305,7 @@ export async function fetchLeadersPerformance(
     // عدد الإيجنت الظاهر بجانب رئيس المجموعة يجب أن يعكس الإيجنت
     // التشغيليين فقط، لا المستخدمين المحذوفين أو غير النشطين الموجودين
     // داخل الشجرة التاريخية.
-    const activeAgents = assignmentScoped ? await fetchUsersByRole(teamIds, ['agent', 'premium_agent'], teamAssignmentIds) : await fetchUsersByRole(teamIds, ['agent', 'premium_agent']);
+    const activeAgents = assignmentScoped ? await fetchUsersByRole(teamIds, ['agent', 'premium_agent'], teamAssignmentIds, performanceMonth) : await fetchUsersByRole(teamIds, ['agent', 'premium_agent']);
 
     const achieved = payments
       .filter((p: any) => assignmentScoped ? teamAssignmentIds.includes(p.installment?.policy?.assignment_group_id) : teamIds.includes(p.installment?.policy?.owner_id))
