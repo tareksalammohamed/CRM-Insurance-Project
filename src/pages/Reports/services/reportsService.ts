@@ -203,7 +203,7 @@ export async function fetchUsersInSubtree(userIds: string[]) {
 
 export async function fetchSupervisoryPerformanceUsers(userIds: string[], branchId: string | null = null, assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
-    `reports:supervisoryPerformanceUsers:v1:${userIds.slice().sort().join(',')}:${branchId || 'all'}`,
+    `reports:supervisoryPerformanceUsers:v2:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${branchId || 'all'}:${monthStart || 'current'}`,
     async () => {
       if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
@@ -245,7 +245,7 @@ export async function fetchUsersByRole(userIds: string[], roles: string[], assig
   const result = await dalRead(
     `reports:usersByRole:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}`,
     async () => {
-      if (assignmentGroupIds?.length) {
+      if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
           .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
           .in('assignment_group_id', assignmentGroupIds)

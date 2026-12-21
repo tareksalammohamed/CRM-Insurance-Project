@@ -343,7 +343,7 @@ export function Reports() {
 
   const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd'));
-    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'));
+    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'المراقب');
 
     return { data: { supervisors: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };
