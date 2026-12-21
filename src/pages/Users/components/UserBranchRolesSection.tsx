@@ -1,5 +1,5 @@
 import { friendlyError, getErrorCode } from '../../../lib/errorMessages';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, Pencil, Check, X as XIcon, Star } from 'lucide-react';
 import clsx from 'clsx';
 import { ROLE_LABELS, type UserRole } from '../../../lib/supabase';
@@ -41,12 +41,17 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   const [newBranchId, setNewBranchId] = useState('');
   const [newRole, setNewRole] = useState<UserRole>(ADD_ROLE_OPTIONS[0]);
   const [newManagerId, setNewManagerId] = useState('');
+  const [newManagerAssignmentGroupId, setNewManagerAssignmentGroupId] = useState('');
+  const [newAssignmentName, setNewAssignmentName] = useState('');
+  const [newValidFromMonth, setNewValidFromMonth] = useState(new Date().toISOString().slice(0, 7));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editRole, setEditRole] = useState<UserRole>(ALL_ROLE_OPTIONS[0]);
   const [editManagerId, setEditManagerId] = useState('');
+  const [editManagerAssignmentGroupId, setEditManagerAssignmentGroupId] = useState('');
+  const [editAssignmentName, setEditAssignmentName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // بيعتمد على userId ودور المُشاهد فقط — نفس اللي بيتقرا جوّاه، فالتحميل
@@ -54,11 +59,16 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [b, r] = await Promise.all([fetchBranches(), fetchUserBranchRolesForUser(userId)]);
+      const [b, r, allRoles] = await Promise.all([
+        fetchBranches(),
+        fetchUserBranchRolesForUser(userId),
+        import('../../../features/branches/services/branchesService').then(({ fetchUserBranchRoles }) => fetchUserBranchRoles()),
+      ]);
       // إخفاء "الفرع الرئيسي" عن أي حد بيعدّل غير سوبر أدمن، حتى من قائمة
       // "إضافة وضع جديد" هنا.
       setBranches(filterVisibleBranches(b, viewer?.role));
       setRoles(r);
+      setBranchMembers(allRoles.filter((row) => row.user_id !== userId));
     } catch (err) {
       console.error('Error loading user branch roles:', err);
     } finally {
@@ -68,34 +78,30 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
 
   useEffect(() => { load(); }, [load]);
 
-  // المديرين المتاحين للاختيار فى الفرع الجديد: أي مستخدم عنده أصلاً صف فى
-  // نفس الفرع غير المستخدم الحالي نفسه (نفس شرط الـ constraint trigger).
+  // المديرين المتاحين للاختيار: أي مستخدم عنده صف فى نفس الفرع، مع تحديد
+  // assignment_group_id حتى لا يختلط وضعان للشخص نفسه.
   const [branchMembers, setBranchMembers] = useState<UserBranchRoleRow[]>([]);
-  useEffect(() => {
-    if (!newBranchId) { setBranchMembers([]); return; }
-    import('../../../features/branches/services/branchesService').then(({ fetchUserBranchRoles }) => {
-      fetchUserBranchRoles().then((all) => {
-        setBranchMembers(all.filter((r) => r.branch_id === newBranchId && r.user_id !== userId));
-      });
-    });
-  }, [newBranchId, userId]);
 
-  const availableBranchesForNewRole = useMemo(
-    () => branches.filter((b) => !roles.some((r) => r.branch_id === b.id)),
-    [branches, roles],
-  );
+  const availableBranchesForNewRole = branches;
 
   const handleAdd = async () => {
     if (!newBranchId) { setError('اختر الفرع'); return; }
+    if (!newAssignmentName.trim()) { setError('اكتب اسم الوضع أو المجموعة'); return; }
     setError(null);
     setSaving(true);
     try {
       await addUserBranchRole({
         userId, branchId: newBranchId, role: newRole,
-        managerId: newManagerId || null, isPrimary: roles.length === 0,
+        managerId: newManagerId || null,
+        managerAssignmentGroupId: newManagerAssignmentGroupId || null,
+        assignmentName: newAssignmentName,
+        validFromMonth: `${newValidFromMonth}-01`,
+        isPrimary: roles.length === 0,
       });
       setShowAdd(false);
-      setNewBranchId(''); setNewManagerId(''); setNewRole(ADD_ROLE_OPTIONS[0]);
+      setNewBranchId(''); setNewManagerId(''); setNewManagerAssignmentGroupId('');
+      setNewAssignmentName(''); setNewValidFromMonth(new Date().toISOString().slice(0, 7));
+      setNewRole(ADD_ROLE_OPTIONS[0]);
       await load();
     } catch (err: unknown) {
       setError(getErrorCode(err) === '23505' ? 'هذا المستخدم لديه بالفعل وضع فى هذا الفرع' : friendlyError(err, 'حدث خطأ أثناء الإضافة'));
@@ -108,12 +114,19 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
     setEditingId(r.id);
     setEditRole(r.role);
     setEditManagerId(r.manager_id || '');
+    setEditManagerAssignmentGroupId(r.manager_assignment_group_id || '');
+    setEditAssignmentName(r.assignment_name || '');
   };
 
   const handleSaveEdit = async (r: UserBranchRoleRow) => {
     setSaving(true);
     try {
-      await updateUserBranchRole(r.id, { role: editRole, managerId: editManagerId || null });
+      await updateUserBranchRole(r.id, {
+        role: editRole,
+        managerId: editManagerId || null,
+        managerAssignmentGroupId: editManagerAssignmentGroupId || null,
+        assignmentName: editAssignmentName,
+      });
       setEditingId(null);
       await load();
     } catch (err) {
@@ -162,6 +175,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-secondary-200 bg-secondary-50/50">
               {editingId === r.id ? (
                 <div className="flex-1 grid grid-cols-2 gap-2">
+                  <input value={editAssignmentName} onChange={(e) => setEditAssignmentName(e.target.value)} placeholder="اسم الوضع" className="input-field text-sm py-1" />
                   <select value={editRole} onChange={(e) => setEditRole(e.target.value as UserRole)} className="input-field text-sm py-1">
                     {/* لو ده وضعه الوحيد، ممكن يفضل وكيل/وكيل بريميوم عادي. لو
                         عنده أكتر من وضع، لازم نمنع وكيل/وكيل بريميوم هنا كمان
@@ -170,21 +184,25 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                       <option key={ro} value={ro}>{ROLE_LABELS[ro]}</option>
                     ))}
                   </select>
-                  <select value={editManagerId} onChange={(e) => setEditManagerId(e.target.value)} className="input-field text-sm py-1">
+                  <select value={editManagerAssignmentGroupId} onChange={(e) => {
+                    const selected = branchMembers.find((x) => x.assignment_group_id === e.target.value);
+                    setEditManagerAssignmentGroupId(e.target.value);
+                    setEditManagerId(selected?.user_id || '');
+                  }} className="input-field text-sm py-1">
                     <option value="">بدون مدير</option>
-                    {roles.filter((x) => x.branch_id === r.branch_id && x.id !== r.id).map((x) => (
-                      <option key={x.id} value={x.user_id}>{x.user?.name}</option>
+                    {branchMembers.filter((x) => x.branch_id === r.branch_id).map((x) => (
+                      <option key={x.id} value={x.assignment_group_id}>{x.user?.name} — {x.assignment_name || ROLE_LABELS[x.role]}</option>
                     ))}
                   </select>
                 </div>
               ) : (
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-secondary-900 flex items-center gap-1.5">
-                    {r.branch?.name}
+                    {r.assignment_name || r.branch?.name}
                     {r.is_primary && <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" />}
                   </p>
                   <p className="text-xs text-secondary-500">
-                    {ROLE_LABELS[r.role]}
+                    {ROLE_LABELS[r.role]} · {r.branch?.name}
                     {r.manager?.name ? ` · المدير: ${r.manager.name}` : ''}
                   </p>
                 </div>
@@ -228,12 +246,20 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             <option value="">اختر الفرع</option>
             {availableBranchesForNewRole.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
+          <input value={newAssignmentName} onChange={(e) => setNewAssignmentName(e.target.value)} placeholder="اسم الوضع/المجموعة (مثال: مجموعة 2)" className="input-field text-sm" />
           <select value={newRole} onChange={(e) => setNewRole(e.target.value as UserRole)} className="input-field text-sm">
             {ADD_ROLE_OPTIONS.map((ro) => <option key={ro} value={ro}>{ROLE_LABELS[ro]}</option>)}
           </select>
-          <select value={newManagerId} onChange={(e) => setNewManagerId(e.target.value)} className="input-field text-sm" disabled={!newBranchId}>
+          <input type="month" value={newValidFromMonth} onChange={(e) => setNewValidFromMonth(e.target.value)} className="input-field text-sm" disabled={!newBranchId} />
+          <select value={newManagerAssignmentGroupId} onChange={(e) => {
+            const selected = branchMembers.find((x) => x.assignment_group_id === e.target.value);
+            setNewManagerAssignmentGroupId(e.target.value);
+            setNewManagerId(selected?.user_id || '');
+          }} className="input-field text-sm" disabled={!newBranchId}>
             <option value="">بدون مدير مباشر فى هذا الفرع</option>
-            {branchMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.user?.name} — {ROLE_LABELS[m.role]}</option>)}
+            {branchMembers.filter((m) => m.branch_id === newBranchId).map((m) => (
+              <option key={m.id} value={m.assignment_group_id}>{m.user?.name} — {m.assignment_name || ROLE_LABELS[m.role]}</option>
+            ))}
           </select>
           {error && <p className="text-xs text-error-600">{error}</p>}
           <div className="flex gap-2 justify-end">

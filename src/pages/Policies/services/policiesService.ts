@@ -174,6 +174,14 @@ export async function fetchPolicyById(id: string): Promise<Policy> {
         .single();
 
       if (error) throw error;
+      const { data: canOpen, error: accessError } = await supabase.rpc('can_open_assignment_record', {
+        p_assignment_group_id: (data as any).assignment_group_id ?? null,
+        p_owner_id: (data as any).owner_id ?? null,
+      });
+      if (accessError) throw accessError;
+      if (canOpen === false) {
+        throw new Error('هذه الوثيقة من تاريخ تبعية سابقة ولا يمكن فتحها من الوضع الحالي؛ يمكنك مراجعتهـا من التقارير التاريخية فقط');
+      }
       return data as Policy;
     },
     { emptyValue: null as unknown as Policy },
