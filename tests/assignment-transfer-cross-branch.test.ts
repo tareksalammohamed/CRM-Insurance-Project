@@ -19,6 +19,8 @@ it('moves the selected assignment subtree to another active branch while preserv
   expect(migration).toContain('SET valid_to_month = v_month');
   expect(migration).toContain('SET branch_id = p_new_branch_id');
   expect(migration).toContain('UPDATE public.policies');
+  expect(migration).toContain('UPDATE public.customer_followup_status');
+  expect(migration).toContain('moved_followup_count');
   expect(migration).toContain('financial_records_rewritten');
   expect(migration).toContain('history_preserved');
   expect(migration).toContain('moved_assignment_group_ids');
