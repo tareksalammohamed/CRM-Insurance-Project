@@ -52,7 +52,7 @@ export async function fetchCustomerRequestsReport(
     async () => {
       return fetchAllRows((from, to) => supabase.from('customers')
         .select('id, name, created_at, request_manually_expired, insurance_amount, assignment_group_id, owner:owner_id(id, name), policies(id, policy_number, premium_amount, sum_assured, status, created_at)', { count: 'exact' })
-        .in(assignmentGroupIds?.length ? 'assignment_group_id' : 'owner_id', assignmentGroupIds?.length ? assignmentGroupIds : userIds).gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+        .in(assignmentGroupIds !== undefined ? 'assignment_group_id' : 'owner_id', assignmentGroupIds !== undefined ? assignmentGroupIds : userIds).gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
         .order('created_at', { ascending: false }).order('id').range(from, to));
     },
     { emptyValue: [] as any[] },
@@ -89,7 +89,7 @@ export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGro
         .gte('accounting_month', format(start, 'yyyy-MM-dd'))
         .lte('accounting_month', format(end, 'yyyy-MM-dd'))
         .eq('is_cancelled', false).order('id').range(from, to));
-      return assignmentGroupIds?.length ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
+      return assignmentGroupIds !== undefined ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
     },
     { emptyValue: [] as any[] },
   );
@@ -103,7 +103,7 @@ export async function fetchAllInstallmentsWithPolicy(assignmentGroupIds?: string
       const data = await fetchAllRows((from, to) => supabase
         .from('installments')
         .select('id, amount, due_date, status, policy:policy_id(owner_id, assignment_group_id, policy_number, customer:customer_id(name))', { count: 'exact' }).order('id').range(from, to));
-      return assignmentGroupIds?.length ? (data || []).filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)) : data || [];
+      return assignmentGroupIds !== undefined ? (data || []).filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)) : data || [];
     },
     { emptyValue: [] as any[] },
   );
@@ -127,7 +127,7 @@ export async function fetchInstallmentsDueInRange(userIds: string[], start: Date
         , { count: 'exact' })
         .gte('due_date', format(start, 'yyyy-MM-dd'))
         .lte('due_date', format(end, 'yyyy-MM-dd')).order('id').range(from, to));
-      return (data || []).filter((i: any) => (assignmentGroupIds?.length ? assignmentGroupIds.includes(i.policy?.assignment_group_id) : userIds.includes(i.policy?.owner_id)) && (includeFirst || !i.is_first));
+      return (data || []).filter((i: any) => (assignmentGroupIds !== undefined ? assignmentGroupIds.includes(i.policy?.assignment_group_id) : userIds.includes(i.policy?.owner_id)) && (includeFirst || !i.is_first));
     },
     { emptyValue: [] as any[] },
   );
@@ -138,7 +138,7 @@ export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds
   const result = await dalRead(
     `reports:agentsForReport:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
     async () => {
-      if (assignmentGroupIds?.length) {
+      if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
           .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
           .in('assignment_group_id', assignmentGroupIds)
@@ -270,7 +270,7 @@ export async function fetchLeadersPerformance(
   ratingLabel: string; ratingColorClass: string; activity: ActivityScoreResult;
 }[]> {
   const performanceMonth = monthStart || format(start, 'yyyy-MM-dd');
-  const payments = await fetchSimplePaymentsInRange(start, end, assignmentScoped ? (scopeAssignmentIds || leaders.map((l: any) => l.id)) : undefined);
+  const payments = await fetchSimplePaymentsInRange(start, end, assignmentScoped ? (scopeAssignmentIds ?? leaders.map((l: any) => l.id)) : undefined);
   const performance: {
     id: string; name: string; count: number; achieved: number; target: number;
     finalScore: number; financialRate: number; activityScore: number | null; financialOnly: boolean;

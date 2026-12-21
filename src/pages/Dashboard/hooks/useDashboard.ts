@@ -128,6 +128,7 @@ export function useDashboard() {
       }, 0, () => requestId === dashboardRequestIdRef.current);
       const { customersRes, policiesRes, installmentsRes, paymentsRes } = raw;
       setAssignments(assignments);
+      if (selectedAssignmentId !== 'all' && !assignments.some((a: any) => a.assignment_group_id === selectedAssignmentId)) setSelectedAssignmentId('all');
 
       // لو بدأ طلب أحدث (تغيير حساب/فرع/شهر)، تجاهل نتيجة الطلب القديم
       // بالكامل حتى لا يظهر إجمالي مستخدم آخر في الصفحة الحالية.
@@ -166,8 +167,8 @@ export function useDashboard() {
       const assignmentMode = Array.isArray(teamResult.data) && teamResult.data.length >= 0;
       const teamUsers = assignmentMode ? teamResult.data : teamResult.data.users;
       const branchRoles = assignmentMode ? new Map() : teamResult.data.roles;
-      const scopedPayments = assignmentMode && assignmentGroupIds?.length ? payments.filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)).map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
-      const scopedInstallments = assignmentMode && assignmentGroupIds?.length ? installments.filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)).map((i: any) => ({ ...i, policy: { ...i.policy, owner_id: i.policy?.assignment_group_id } })) : installments;
+      const scopedPayments = assignmentMode && assignmentGroupIds !== undefined ? payments.filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)).map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
+      const scopedInstallments = assignmentMode && assignmentGroupIds !== undefined ? installments.filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)).map((i: any) => ({ ...i, policy: { ...i.policy, owner_id: i.policy?.assignment_group_id } })) : installments;
       if (requestId !== dashboardRequestIdRef.current) return;
       setTeamUsersRaw(teamUsers);
       setTeamPaymentsRaw(scopedPayments);

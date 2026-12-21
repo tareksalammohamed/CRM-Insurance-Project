@@ -44,7 +44,7 @@ export interface ComputeStatsParams {
 export function computeDashboardStats({
   customersCount, policies, installmentsRaw, paymentsRaw, userIds, monthStart, monthEnd, target, assignmentGroupIds,
 }: ComputeStatsParams): DashboardStats {
-  const inScope = (row: any) => assignmentGroupIds?.length
+  const inScope = (row: any) => assignmentGroupIds !== undefined
     ? assignmentGroupIds.includes(row?.assignment_group_id)
     : userIds.includes(row?.owner_id);
   const filteredInstallments = installmentsRaw.filter((i: any) => inScope(i.policy));
@@ -278,7 +278,7 @@ export function computeTeamAchievementDetails(
 }
 
 export function computeChartData(payments: any[], userIds: string[], assignmentGroupIds?: string[]) {
-  const filteredPayments = payments.filter((p: any) => assignmentGroupIds?.length
+  const filteredPayments = payments.filter((p: any) => assignmentGroupIds !== undefined
     ? assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)
     : userIds.includes(p.installment?.policy?.owner_id));
 

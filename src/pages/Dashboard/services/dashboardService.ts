@@ -49,8 +49,8 @@ export async function fetchDashboardRawData(userIds: string[], monthStartStr: st
     `dashboard:raw:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${monthStartStr}`,
     async () => {
       const [customersRes, policiesRes, installmentsRes, paymentsRes] = await Promise.all([
-        (assignmentGroupIds?.length ? supabase.from('customers').select('id', { count: 'exact', head: true }).in('assignment_group_id', assignmentGroupIds) : supabase.from('customers').select('id', { count: 'exact', head: true }).in('owner_id', userIds)),
-        fetchAllRows((from, to) => supabase.from('policies').select('id, status, owner_id, assignment_group_id', { count: 'exact' }).in(assignmentGroupIds?.length ? 'assignment_group_id' : 'owner_id', assignmentGroupIds?.length ? assignmentGroupIds : userIds).order('id').range(from, to)),
+        (assignmentGroupIds !== undefined ? supabase.from('customers').select('id', { count: 'exact', head: true }).in('assignment_group_id', assignmentGroupIds) : supabase.from('customers').select('id', { count: 'exact', head: true }).in('owner_id', userIds)),
+        fetchAllRows((from, to) => supabase.from('policies').select('id, status, owner_id, assignment_group_id', { count: 'exact' }).in(assignmentGroupIds !== undefined ? 'assignment_group_id' : 'owner_id', assignmentGroupIds !== undefined ? assignmentGroupIds : userIds).order('id').range(from, to)),
         fetchAllRows((from, to) => supabase
           .from('installments')
           .select('id, amount, due_date, status, is_first, policy:policy_id(owner_id, assignment_group_id)', { count: 'exact' })

@@ -193,7 +193,7 @@ export function Reports() {
         const assignmentGroupIds = reportAssignments.length
           ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
-        const assignmentUserIds = assignmentGroupIds?.length ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')) : baseUserIds;
+        const assignmentUserIds = assignmentGroupIds !== undefined ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')) : baseUserIds;
         // لو محدد مستخدم معين فى الفلتر: النطاق يبقى هو وكل اللي تحته بس
         // (مقصور دايماً على نطاق المستخدم الحالي الأصلي كحماية إضافية)
         const userIds = (selectedUserId
@@ -315,7 +315,7 @@ export function Reports() {
 
   const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds);
-    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
+    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
 
     return { data: { leaders: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };

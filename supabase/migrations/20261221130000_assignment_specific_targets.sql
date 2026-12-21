@@ -27,13 +27,27 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  WITH RECURSIVE active_nodes AS (
+  WITH RECURSIVE viewer_scope AS (
+    SELECT r.assignment_group_id, r.manager_assignment_group_id
+    FROM public.user_branch_roles r
+    WHERE r.user_id = auth.uid()
+      AND r.valid_from_month <= date_trunc('month', p_as_of_month)::date
+      AND (r.valid_to_month IS NULL OR r.valid_to_month > date_trunc('month', p_as_of_month)::date)
+    UNION
+    SELECT child.assignment_group_id, child.manager_assignment_group_id
+    FROM public.user_branch_roles child
+    JOIN viewer_scope parent
+      ON child.manager_assignment_group_id = parent.assignment_group_id
+    WHERE child.valid_from_month <= date_trunc('month', p_as_of_month)::date
+      AND (child.valid_to_month IS NULL OR child.valid_to_month > date_trunc('month', p_as_of_month)::date)
+  ),
+  active_nodes AS (
     SELECT r.assignment_group_id, r.manager_assignment_group_id
     FROM public.user_branch_roles r
     WHERE r.assignment_group_id = p_assignment_group_id
-      AND r.user_id = auth.uid()
       AND r.valid_from_month <= date_trunc('month', p_as_of_month)::date
       AND (r.valid_to_month IS NULL OR r.valid_to_month > date_trunc('month', p_as_of_month)::date)
+      AND (r.user_id = auth.uid() OR r.assignment_group_id IN (SELECT assignment_group_id FROM viewer_scope))
     UNION
     SELECT child.assignment_group_id, child.manager_assignment_group_id
     FROM public.user_branch_roles child
