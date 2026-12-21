@@ -63,7 +63,7 @@ export async function fetchCustomerRequestsReport(
 
 export async function fetchPoliciesForOwners(userIds: string[], assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:policiesForOwners:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
+    `reports:policiesForOwners:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('policies')
