@@ -99,7 +99,7 @@ export function Reports() {
   // مرة واحدة، وتُستخدم فى تبويبات أداء الوكلاء/رؤساء المجموعات/المراقبين
   const [targetsError, setTargetsError] = useState<string | null>(null);
   const [activityTargets, setActivityTargets] = useState<(ActivityTargets & { id: string | null }) | null>(null);
-  const contextKey = JSON.stringify([user?.id, currentBranchId, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, customerRequestFilter, activityTargets]);
+  const contextKey = JSON.stringify([user?.id, currentBranchId, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, reportAssignments, customerRequestFilter, activityTargets]);
   const requiresActivity = ['agents', 'group_leaders', 'supervisors', 'supervisory_performance'].includes(reportType);
   // Never show a previous result under newly selected report filters.
   const isInitialLoading = loading && data === null;
@@ -119,7 +119,7 @@ export function Reports() {
       loadReportRef.current();
     }
     return () => reportGuard.invalidate();
-  }, [reportGuard, user, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, currentBranchId, activityTargets, customerRequestFilter, operationalMonth.ready]);
+  }, [reportGuard, user, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, reportAssignments, currentBranchId, activityTargets, customerRequestFilter, operationalMonth.ready]);
 
   useReconnectRefetch(() => { if (user) loadReport(); });
 
@@ -127,7 +127,7 @@ export function Reports() {
     let current = true;
     const monthStart = format(startOfMonth(operationalMonth.selectedMonth), 'yyyy-MM-dd');
     setReportAssignments([]);
-    if (user) void fetchReportAssignments(user.id, monthStart, currentBranchId).then(rows => { if (current) setReportAssignments(rows); }).catch(error => console.error('Error loading report assignments:', error));
+    if (user) void fetchReportAssignments(user.id, monthStart, currentBranchId).then(rows => { if (current) { setReportAssignments(rows); if (selectedAssignmentId !== 'all' && !rows.some((r: any) => r.assignment_group_id === selectedAssignmentId)) setSelectedAssignmentId('all'); } }).catch(error => console.error('Error loading report assignments:', error));
     setSelectableUsers([]);
     if (user) void (async () => {
       try {
@@ -315,7 +315,7 @@ export function Reports() {
 
   const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds);
-    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'));
+    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
 
     return { data: { leaders: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };

@@ -178,7 +178,7 @@ export function useDashboard() {
         const dueDate = new Date(i.due_date);
         return isWithinInterval(dueDate, { start: monthStart, end: monthEnd });
       }));
-      setTeamPerformance(computeTeamPerformance(teamUsers, scopedPayments, user?.role as UserRole | undefined, branchRoles));
+      setTeamPerformance(computeTeamPerformance(teamUsers, scopedPayments, assignmentMode && selectedAssignmentId === 'all' ? undefined : (selectedAssignmentId !== 'all' ? selected[0]?.role : user?.role) as UserRole | undefined, branchRoles));
 
 
     } catch (error) {

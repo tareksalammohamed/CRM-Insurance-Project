@@ -263,13 +263,14 @@ export async function fetchLeadersPerformance(
   activityTargets?: ActivityTargets,
   assignmentScoped = false,
   monthStart?: string,
+  scopeAssignmentIds?: string[],
 ): Promise<{
   id: string; name: string; count: number; achieved: number; target: number;
   finalScore: number; financialRate: number; activityScore: number | null; financialOnly: boolean;
   ratingLabel: string; ratingColorClass: string; activity: ActivityScoreResult;
 }[]> {
   const performanceMonth = monthStart || format(start, 'yyyy-MM-dd');
-  const payments = await fetchSimplePaymentsInRange(start, end, assignmentScoped ? leaders.map((l: any) => l.id) : undefined);
+  const payments = await fetchSimplePaymentsInRange(start, end, assignmentScoped ? (scopeAssignmentIds || leaders.map((l: any) => l.id)) : undefined);
   const performance: {
     id: string; name: string; count: number; achieved: number; target: number;
     finalScore: number; financialRate: number; activityScore: number | null; financialOnly: boolean;
