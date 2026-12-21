@@ -192,7 +192,7 @@ export function computeTeamPerformance(
 // يمكن حساب أي مستوى يتم الوصول إليه أثناء التنقل الهرمي داخل الـ Sheet دون
 // أي استعلامات إضافية (نفس البيانات المحمّلة أصلاً لبطاقة "أداء الفريق").
 export function computeTeamAchievementDetails(
-  teamUsers: { id: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean; deleted_at?: string | null }[],
+  teamUsers: { id: string; user_id?: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean; deleted_at?: string | null }[],
   payments: any[],
   // أقساط "المستحق هذا الشهر" (pending/overdue) — اختيارية حتى لا تنكسر أي
   // استدعاءات قديمة للدالة؛ تُستخدم فقط لحساب remainingNewProduction/
@@ -260,6 +260,7 @@ export function computeTeamAchievementDetails(
     const target = u.target || 0;
     result.set(u.id, {
       id: u.id,
+      ownerId: u.user_id || u.id,
       name: u.name,
       role: roleOfIn(branchRoles, u.id, u.role) as UserRole,
       managerId: branchRoles?.has(u.id) ? branchRoles.get(u.id)!.manager_id : u.manager_id,

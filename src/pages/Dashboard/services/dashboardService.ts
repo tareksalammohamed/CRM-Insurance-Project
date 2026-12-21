@@ -183,6 +183,7 @@ export async function fetchDashboardAssignmentTeam(assignmentGroupIds: string[],
     .order('assignment_group_id').range(from, to));
   return (data || []).map((r: any) => ({
     id: r.assignment_group_id,
+    user_id: r.user_id,
     name: r.user?.name || 'بدون اسم',
     role: r.role,
     target: Number(r.target || 0),

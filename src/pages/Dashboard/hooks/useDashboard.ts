@@ -57,7 +57,7 @@ export function useDashboard() {
   // الاحتفاظ بها هنا فقط لإعادة استخدامها فى حساب تفاصيل الـ Bottom Sheet
   // التفاعلي عند الضغط على اسم، بدون أي استعلامات إضافية للشبكة (نفس
   // البيانات المحمَّلة أصلاً مع لوحة التحكم لكل الفريق المرئي للمستخدم).
-  const [teamUsersRaw, setTeamUsersRaw] = useState<{ id: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean }[]>([]);
+  const [teamUsersRaw, setTeamUsersRaw] = useState<{ id: string; user_id?: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean }[]>([]);
   const [teamPaymentsRaw, setTeamPaymentsRaw] = useState<any[]>([]);
   // أقساط "المستحق هذا الشهر" ولم تُسدد بعد (pending/overdue، ومُفلترة على
   // due_date ضمن الشهر الحالي) — لنفس الفريق المرئي بالأعلى، تُستخدم فقط فى
@@ -121,8 +121,8 @@ export function useDashboard() {
           ? (await Promise.all(selected.map((a: any) => fetchAssignmentSubtreeIds(a.assignment_group_id, monthStartStr)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
         const team = read(() => assignmentGroupIds !== undefined
-          ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr)
-          : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
+          ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr).then(users => ({ mode: 'assignment' as const, users }))
+          : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ mode: 'legacy' as const, users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
         return { userIds, assignmentGroupIds, assignments, selected, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
       }, 0, () => requestId === dashboardRequestIdRef.current);
@@ -163,8 +163,8 @@ export function useDashboard() {
       if (degraded) { setTeamError('تعذر تحديث ملخص الفريق؛ أعد تحديث بيانات الرئيسية لعرض أداء الفريق المؤكد.'); return; }
       const teamResult = await team;
       if ('error' in teamResult) throw teamResult.error;
-      const assignmentMode = Array.isArray(teamResult.data) && teamResult.data.length >= 0;
-      const teamUsers = assignmentMode ? teamResult.data : teamResult.data.users;
+      const assignmentMode = teamResult.data.mode === 'assignment';
+      const teamUsers = teamResult.data.users;
       const branchRoles = assignmentMode ? new Map() : teamResult.data.roles;
       const scopedPayments = assignmentMode && assignmentGroupIds !== undefined ? payments.filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)).map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
       const scopedInstallments = assignmentMode && assignmentGroupIds !== undefined ? installments.filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)).map((i: any) => ({ ...i, policy: { ...i.policy, owner_id: i.policy?.assignment_group_id } })) : installments;
