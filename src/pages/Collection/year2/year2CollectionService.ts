@@ -346,7 +346,7 @@ export async function fetchYear2Report(
   const { start, end } = getPrintRange(periodType, referenceDate);
 
   const result = await dalRead(
-    `year2:report:${periodType}:${start}:${end}:${branchId ?? 'none'}`,
+    `year2:report:v2:${periodType}:${start}:${end}:${branchId ?? 'none'}`,
     async () => {
       const startMonth = format(startOfMonth(new Date(start)), 'yyyy-MM-dd');
       const endMonth = format(startOfMonth(new Date(end)), 'yyyy-MM-dd');
