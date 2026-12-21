@@ -125,16 +125,13 @@ export async function fetchUserBranchRolesForUser(userId: string): Promise<UserB
   const result = await dalRead(
     `branchesAdmin:userBranchRoles:byUser:${userId}:${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
     async () => {
-      const now = new Date();
-      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
       const { data, error } = await supabase
         .from('user_branch_roles')
         .select(
           '*, user:user_id(id, name, role), manager:manager_id(id, name), branch:branch_id(id, name, is_headquarters)'
         )
         .eq('user_id', userId)
-        .lte('valid_from_month', monthKey)
-        .or(`valid_to_month.is.null,valid_to_month.gt.${monthKey}`)
+        .order('valid_from_month', { ascending: false })
         .order('created_at', { ascending: true });
       if (error) throw error;
       return (data || []) as unknown as UserBranchRoleRow[];
@@ -155,23 +152,43 @@ export interface UpdateUserBranchRoleInput {
 }
 
 export async function updateUserBranchRole(id: string, input: UpdateUserBranchRoleInput): Promise<void> {
-  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (input.role !== undefined) updates.role = input.role;
-  if (input.managerId !== undefined) updates.manager_id = input.managerId;
-  if (input.managerAssignmentGroupId !== undefined) updates.manager_assignment_group_id = input.managerAssignmentGroupId;
-  if (input.assignmentName !== undefined) updates.assignment_name = input.assignmentName?.trim() || null;
-  if (input.target !== undefined) updates.target = Math.max(0, Number(input.target) || 0);
-  if (input.validFromMonth !== undefined) updates.valid_from_month = input.validFromMonth;
-  if (input.isPrimary !== undefined) updates.is_primary = input.isPrimary;
-  const { data, error } = await supabase.from('user_branch_roles').update(updates).eq('id', id).select('user_id').single();
+  if (input.role === undefined || input.target === undefined) throw new Error('بيانات تعديل التكليف غير مكتملة');
+  const { data, error } = await supabase.from('user_branch_roles')
+    .select('assignment_group_id, manager_id, manager_assignment_group_id')
+    .eq('id', id).single();
   if (error) throw error;
-  if (input.target !== undefined && input.isPrimary) {
-    const { error: targetError } = await supabase.from('users').update({ target: Math.max(0, Number(input.target) || 0) }).eq('id', data.user_id);
-    if (targetError) throw targetError;
+
+  let assignmentId = id;
+  if (input.managerId !== undefined && (input.managerId !== data.manager_id || (input.managerAssignmentGroupId ?? null) !== data.manager_assignment_group_id)) {
+    const d = new Date();
+    const effectiveMonth = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString().slice(0, 10);
+    const { data: transferredId, error: transferError } = await supabase.rpc('transfer_user_assignment_to_group', {
+      p_assignment_group_id: data.assignment_group_id,
+      p_new_manager_id: input.managerId,
+      p_new_manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
+      p_effective_month: effectiveMonth,
+    });
+    if (transferError) throw transferError;
+    assignmentId = String(transferredId);
   }
+
+  const { error: updateError } = await supabase.rpc('update_user_assignment', {
+    p_assignment_id: assignmentId, p_role: input.role, p_manager_id: input.managerId ?? null,
+    p_manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
+    p_assignment_name: input.assignmentName ?? null,
+    p_target: Math.max(0, Number(input.target) || 0),
+  });
+  if (updateError) throw updateError;
 }
 
-export async function deleteUserBranchRole(id: string): Promise<void> {
-  const { error } = await supabase.from('user_branch_roles').delete().eq('id', id);
+export async function endUserBranchRole(id: string, effectiveMonth: string): Promise<void> {
+  const { error } = await supabase.rpc('end_user_assignment', {
+    p_assignment_id: id, p_effective_month: effectiveMonth,
+  });
   if (error) throw error;
+}
+
+// Kept as a defensive compatibility export: assignment history is never hard-deleted.
+export async function deleteUserBranchRole(_id: string): Promise<void> {
+  throw new Error('الحذف النهائي للتكليفات متوقف للحفاظ على السجل التاريخي. استخدم إنهاء التكليف.');
 }

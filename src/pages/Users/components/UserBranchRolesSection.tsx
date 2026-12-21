@@ -7,7 +7,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { filterVisibleBranches } from '../../../lib/branchVisibility';
 import {
   fetchBranches, fetchUserBranchRolesForUser, addUserBranchRole,
-  updateUserBranchRole, deleteUserBranchRole,
+  updateUserBranchRole, endUserBranchRole,
 } from '../../../features/branches/services/branchesService';
 import type { Branch, UserBranchRoleRow } from '../../../features/branches/types';
 
@@ -20,6 +20,14 @@ const ALL_ROLE_OPTIONS = Object.keys(ROLE_LABELS) as UserRole[];
 // فقط من قائمة "إضافة وضع جديد" (ADD_ROLE_OPTIONS)، لأن أي وضع يُضاف من هنا
 // معناه أكيد إن المستخدم هيبقى له أكتر من فرع، وهو بالظبط الممنوع على
 // الوكيل/وكيل بريميوم. نفس القيد المطبّق فى AddExtraRoleModal.tsx.
+const currentAssignmentMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
+const assignmentState = (r: UserBranchRoleRow) => {
+  const month = currentAssignmentMonth();
+  if (r.valid_from_month > month) return 'future';
+  if (r.valid_to_month && r.valid_to_month <= month) return 'history';
+  return 'active';
+};
+
 const ADD_ROLE_OPTIONS = ALL_ROLE_OPTIONS.filter(
   (r) => r !== 'agent' && r !== 'premium_agent'
 );
@@ -136,19 +144,21 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
       setEditingId(null);
       await load();
     } catch (err) {
-      console.error('Error updating user branch role:', err);
+      setError(friendlyError(err, 'تعذر تعديل التكليف'));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    setDeletingId(id);
+  const handleEnd = async (r: UserBranchRoleRow) => {
+    setDeletingId(r.id);
     try {
-      await deleteUserBranchRole(id);
+      const d = new Date();
+      const nextMonth = new Date(Date.UTC(d.getFullYear(), d.getMonth() + 1, 1)).toISOString().slice(0, 10);
+      await endUserBranchRole(r.id, nextMonth);
       await load();
     } catch (err) {
-      console.error('Error deleting user branch role:', err);
+      setError(friendlyError(err, 'تعذر إنهاء التكليف'));
     } finally {
       setDeletingId(null);
     }
@@ -197,7 +207,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                     setEditManagerId(selected?.user_id || '');
                   }} className="input-field text-sm py-1">
                     <option value="">بدون مدير</option>
-                    {branchMembers.filter((x) => x.branch_id === r.branch_id).map((x) => (
+                    {branchMembers.filter((x) => x.branch_id === r.branch_id && assignmentState(x) === 'active').map((x) => (
                       <option key={x.id} value={x.assignment_group_id}>{x.user?.name} — {x.assignment_name || ROLE_LABELS[x.role]}</option>
                     ))}
                   </select>
@@ -207,10 +217,13 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                   <p className="text-sm font-medium text-secondary-900 flex items-center gap-1.5">
                     {r.assignment_name || r.branch?.name}
                     {r.is_primary && <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" />}
+                    <span className={clsx('text-[10px] rounded px-1.5 py-0.5', assignmentState(r) === 'active' ? 'bg-success-100 text-success-700' : assignmentState(r) === 'future' ? 'bg-blue-100 text-blue-700' : 'bg-secondary-200 text-secondary-600')}>
+                      {assignmentState(r) === 'active' ? 'حالي' : assignmentState(r) === 'future' ? 'مستقبلي' : 'تاريخي'}
+                    </span>
                   </p>
                   <p className="text-xs text-secondary-500">
                     {r.assignment_name && r.assignment_name !== r.role ? `${r.assignment_name} · ` : ''}{ROLE_LABELS[r.role]} · {r.branch?.name} · المستهدف: {Number(r.target || 0).toLocaleString('ar-EG')} جنيه
-                    {r.manager?.name ? ` · المدير: ${r.manager.name}` : ''}
+                    {r.manager?.name ? ` · المدير: ${r.manager.name}` : ''} · من ${r.valid_from_month.slice(0, 7)}${r.valid_to_month ? ` إلى ${r.valid_to_month.slice(0, 7)}` : ''}
                   </p>
                 </div>
               )}
@@ -227,18 +240,18 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                   </>
                 ) : (
                   <>
-                    <button type="button" onClick={() => startEdit(r)} className="p-1.5 rounded-lg hover:bg-secondary-100 text-secondary-600">
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(r.id)}
-                      disabled={deletingId === r.id || roles.length === 1}
-                      title={roles.length === 1 ? 'لا يمكن حذف آخر وضع وظيفي' : undefined}
-                      className={clsx('p-1.5 rounded-lg hover:bg-error-50 text-error-600', roles.length === 1 && 'opacity-40 cursor-not-allowed')}
-                    >
-                      {deletingId === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                    </button>
+                    {assignmentState(r) === 'active' && (
+                      <button type="button" onClick={() => startEdit(r)} className="p-1.5 rounded-lg hover:bg-secondary-100 text-secondary-600">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+                    {assignmentState(r) === 'active' && !r.is_primary && (
+                      <button type="button" onClick={() => handleEnd(r)} disabled={deletingId === r.id}
+                        title="إنهاء التكليف مع الاحتفاظ بالسجل التاريخي"
+                        className="p-1.5 rounded-lg hover:bg-error-50 text-error-600">
+                        {deletingId === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -265,7 +278,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             setNewManagerId(selected?.user_id || '');
           }} className="input-field text-sm" disabled={!newBranchId}>
             <option value="">بدون مدير مباشر فى هذا الفرع</option>
-            {branchMembers.filter((m) => m.branch_id === newBranchId).map((m) => (
+            {branchMembers.filter((m) => m.branch_id === newBranchId && m.valid_from_month <= `${newValidFromMonth}-01` && (!m.valid_to_month || m.valid_to_month > `${newValidFromMonth}-01`)).map((m) => (
               <option key={m.id} value={m.assignment_group_id}>{m.user?.name} — {m.assignment_name || ROLE_LABELS[m.role]}</option>
             ))}
           </select>
