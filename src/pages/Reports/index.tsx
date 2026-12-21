@@ -402,7 +402,7 @@ export function Reports() {
       ]} />
       <TeamScopePicker value={selectedUserId} members={scopeMembers} onSelect={setSelectedUserId} />
     </div>
-    {user && <PerformanceTrend userId={user.id} branchId={currentBranchId} selectedUserId={selectedUserId} referenceMonth={operationalMonth.automaticMonth} />}
+    {user && <PerformanceTrend userId={user.id} branchId={currentBranchId} selectedUserId={selectedUserId} referenceMonth={operationalMonth.automaticMonth} rootAssignmentIds={reportAssignments.length ? (selectedAssignmentId === 'all' ? reportAssignments.map((a: any) => a.assignment_group_id) : [selectedAssignmentId]) : []} />}
   </div>;
 
   return (
