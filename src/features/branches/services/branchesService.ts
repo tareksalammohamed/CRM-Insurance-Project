@@ -153,35 +153,15 @@ export interface UpdateUserBranchRoleInput {
 
 export async function updateUserBranchRole(id: string, input: UpdateUserBranchRoleInput): Promise<void> {
   if (input.role === undefined || input.target === undefined) throw new Error('بيانات تعديل التكليف غير مكتملة');
-  const { data, error } = await supabase.from('user_branch_roles')
-    .select('assignment_group_id, manager_id, manager_assignment_group_id, valid_from_month, valid_to_month')
-    .eq('id', id).single();
-  if (error) throw error;
-
-  let assignmentId = id;
-  const d = new Date();
-  const currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-  const isFutureAssignment = data.valid_from_month > currentMonth;
-  if (!isFutureAssignment && input.managerId !== undefined
-    && (input.managerId !== data.manager_id || (input.managerAssignmentGroupId ?? null) !== data.manager_assignment_group_id)) {
-    const effectiveMonth = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString().slice(0, 10);
-    const { data: transferredId, error: transferError } = await supabase.rpc('transfer_user_assignment_to_group', {
-      p_assignment_group_id: data.assignment_group_id,
-      p_new_manager_id: input.managerId,
-      p_new_manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
-      p_effective_month: effectiveMonth,
-    });
-    if (transferError) throw transferError;
-    assignmentId = String(transferredId);
-  }
-
-  const { error: updateError } = await supabase.rpc('update_user_assignment', {
-    p_assignment_id: assignmentId, p_role: input.role, p_manager_id: input.managerId ?? null,
+  const { error } = await supabase.rpc('update_user_assignment', {
+    p_assignment_id: id,
+    p_role: input.role,
+    p_manager_id: input.managerId ?? null,
     p_manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
     p_assignment_name: input.assignmentName ?? null,
     p_target: Math.max(0, Number(input.target) || 0),
   });
-  if (updateError) throw updateError;
+  if (error) throw error;
 }
 
 export async function endUserBranchRole(id: string, effectiveMonth: string): Promise<void> {

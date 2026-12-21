@@ -30,8 +30,9 @@ it('validates manager assignment identity, grade and circular hierarchy', () => 
 });
 
 it('routes manager changes through the historical transfer RPC and synchronises primary assignments atomically', () => {
-  expect(service).toContain("supabase.rpc('transfer_user_assignment_to_group'");
   expect(service).toContain("supabase.rpc('update_user_assignment'");
+  expect(migration).toContain('SELECT public.transfer_user_assignment_to_group(');
+  expect(migration).toContain('in this same transaction');
   expect(migration).toContain('UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target');
   expect(migration).toContain('manager_assignment_group_id = p_manager_assignment_group_id');
   expect(migration).toContain('Future assignments can be edited as scheduled rows');

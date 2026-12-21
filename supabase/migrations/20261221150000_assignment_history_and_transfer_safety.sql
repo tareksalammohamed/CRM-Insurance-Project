@@ -268,7 +268,10 @@ CREATE OR REPLACE FUNCTION public.update_user_assignment(
   p_manager_assignment_group_id uuid, p_assignment_name text, p_target numeric
 ) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_row public.user_branch_roles;
+DECLARE
+  v_row public.user_branch_roles;
+  v_target_id uuid;
+  v_month date := date_trunc('month', CURRENT_DATE)::date;
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.users WHERE id = auth.uid()
@@ -278,21 +281,31 @@ BEGIN
   SELECT * INTO v_row FROM public.user_branch_roles
   WHERE id = p_assignment_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'التكليف غير موجود'; END IF;
-  IF v_row.valid_to_month IS NOT NULL
-     AND v_row.valid_to_month <= date_trunc('month', CURRENT_DATE)::date THEN
+  IF v_row.valid_to_month IS NOT NULL AND v_row.valid_to_month <= v_month THEN
     RAISE EXCEPTION 'لا يمكن تعديل سجل تاريخي مغلق';
   END IF;
   IF p_target IS NULL OR p_target < 0 THEN RAISE EXCEPTION 'المستهدف لا يمكن أن يكون سالبًا'; END IF;
 
-  -- Future assignments can be edited as scheduled rows without changing the
-  -- live users profile before their effective month.
-  IF v_row.valid_from_month > date_trunc('month', CURRENT_DATE)::date THEN
+  -- Future assignments are edited in place; the live profile is untouched.
+  IF v_row.valid_from_month > v_month THEN
     UPDATE public.user_branch_roles SET role = p_role, manager_id = p_manager_id,
       manager_assignment_group_id = p_manager_assignment_group_id,
       assignment_name = NULLIF(btrim(p_assignment_name), ''), target = p_target,
       updated_at = now()
     WHERE id = p_assignment_id;
     RETURN;
+  END IF;
+
+  -- A manager change is a dated transfer, executed in this same transaction
+  -- as the role/target update so validation failures roll back the whole change.
+  v_target_id := p_assignment_id;
+  IF v_row.manager_id IS DISTINCT FROM p_manager_id
+     OR v_row.manager_assignment_group_id IS DISTINCT FROM p_manager_assignment_group_id THEN
+    SELECT public.transfer_user_assignment_to_group(
+      v_row.assignment_group_id, p_manager_id, p_manager_assignment_group_id, v_month
+    ) INTO v_target_id;
+    SELECT * INTO v_row FROM public.user_branch_roles
+    WHERE id = v_target_id FOR UPDATE;
   END IF;
 
   IF v_row.is_primary THEN
@@ -302,13 +315,13 @@ BEGIN
       manager_assignment_group_id = p_manager_assignment_group_id,
       assignment_name = NULLIF(btrim(p_assignment_name), ''),
       target = p_target, updated_at = now()
-    WHERE id = p_assignment_id;
+    WHERE id = v_target_id;
   ELSE
     UPDATE public.user_branch_roles SET role = p_role, manager_id = p_manager_id,
       manager_assignment_group_id = p_manager_assignment_group_id,
       assignment_name = NULLIF(btrim(p_assignment_name), ''), target = p_target,
       updated_at = now()
-    WHERE id = p_assignment_id;
+    WHERE id = v_target_id;
   END IF;
 END;
 $$;
