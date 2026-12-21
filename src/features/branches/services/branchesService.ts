@@ -194,5 +194,9 @@ export async function transferAssignmentSubtreeToBranch(input: {
     p_effective_month: input.effectiveMonth,
   });
   if (error) throw error;
-  await clearAllDataCache();
+  try {
+    await clearAllDataCache();
+  } catch {
+    // Cache invalidation is best-effort; the committed transfer remains successful.
+  }
 }
