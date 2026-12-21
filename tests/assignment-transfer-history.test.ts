@@ -32,6 +32,7 @@ it('validates manager assignment identity, grade and circular hierarchy', () => 
 it('routes manager changes through the historical transfer RPC and synchronises primary assignments atomically', () => {
   expect(service).toContain("supabase.rpc('update_user_assignment'");
   expect(migration).toContain('SELECT public.transfer_user_assignment_to_group(');
+  expect(migration).toContain('UPDATE public.users SET role = p_new_role, manager_id = p_new_manager_id');
   expect(migration).toContain('in this same transaction');
   expect(migration).toContain('UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target');
   expect(migration).toContain('manager_assignment_group_id = p_manager_assignment_group_id');
@@ -50,5 +51,3 @@ it('shows current, future and historical assignments without hard-deleting histo
   expect(section).toContain("!roles.some((row) => row.is_primary && assignmentState(row) !== 'history')");
   expect(section).not.toContain('handleDelete');
 });
-
-// CI guard: this regression suite is intentionally independent of production data.

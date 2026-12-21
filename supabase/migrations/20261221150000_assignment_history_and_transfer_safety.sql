@@ -245,7 +245,7 @@ BEGIN
   -- For primary assignments, keep the legacy user profile aligned. The existing
   -- users trigger synchronises role/manager/target back to the active primary row.
   IF v_current.is_primary THEN
-    UPDATE public.users SET manager_id = p_new_manager_id WHERE id = v_current.user_id;
+    UPDATE public.users SET role = p_new_role, manager_id = p_new_manager_id WHERE id = v_current.user_id;
   END IF;
 
   PERFORM public.log_activity('user_transfer'::public.action_type, 'user_assignment',
