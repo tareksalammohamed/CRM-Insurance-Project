@@ -31,16 +31,23 @@ export async function fetchUserSubtreeReadBranchAware(
   userId: string,
   branchId?: string | null,
   requireFresh = false,
+  asOfMonth?: string | null,
 ): Promise<DalResult<string[]>> {
   const result = await (requireFresh ? freshDalRead : dalRead)(
     `${cacheKeyPrefix}:subtree:${userId}:${branchId ?? 'none'}`,
     async () => {
       const fetchScope = async () => {
         const { data, error } = branchId
-          ? await supabase.rpc('get_user_subtree_branch_aware', {
-              user_id: userId,
-              branch_id: branchId,
-            })
+          ? asOfMonth
+            ? await supabase.rpc('get_user_subtree_branch_aware_at_month', {
+                p_user_id: userId,
+                p_branch_id: branchId,
+                p_as_of_month: asOfMonth,
+              })
+            : await supabase.rpc('get_user_subtree_branch_aware', {
+                user_id: userId,
+                branch_id: branchId,
+              })
           : await supabase.rpc('get_user_subtree', {
               user_id: userId,
             });
@@ -55,8 +62,8 @@ export async function fetchUserSubtreeReadBranchAware(
 }
 
 /** Existing array-returning API, with the same cache and fallback behavior. */
-export async function fetchUserSubtreeIdsBranchAware(cacheKeyPrefix: string, userId: string, branchId?: string | null, requireFresh = false): Promise<string[]> {
-  return (await fetchUserSubtreeReadBranchAware(cacheKeyPrefix, userId, branchId, requireFresh)).data;
+export async function fetchUserSubtreeIdsBranchAware(cacheKeyPrefix: string, userId: string, branchId?: string | null, requireFresh = false, asOfMonth?: string | null): Promise<string[]> {
+  return (await fetchUserSubtreeReadBranchAware(cacheKeyPrefix, userId, branchId, requireFresh, asOfMonth)).data;
 }
 
 /**
@@ -73,17 +80,20 @@ export async function fetchBranchRoleMap(
   branchId: string | null | undefined,
   userIds: string[],
   requireFresh = false,
+  asOfMonth?: string | null,
 ): Promise<Map<string, BranchRoleInfo>> {
   if (!branchId || userIds.length === 0) return new Map();
 
   const result = await (requireFresh ? freshDalRead : dalRead)(
     `branchRoleMap:${branchId}:${userIds.slice().sort().join(',')}`,
     async () => {
-      const data = await fetchAllRows((from, to) => supabase
-        .from('user_branch_roles')
-        .select('user_id, role, manager_id', { count: 'exact' })
-        .eq('branch_id', branchId)
-        .in('user_id', userIds).order('id').range(from, to));
+      const data = await fetchAllRows((from, to) => {
+        let query = supabase.from('user_branch_roles')
+          .select('user_id, role, manager_id', { count: 'exact' })
+          .eq('branch_id', branchId).in('user_id', userIds);
+        if (asOfMonth) query = query.lte('valid_from_month', asOfMonth).or('valid_to_month.is.null,valid_to_month.gt.' + asOfMonth);
+        return query.order('id').range(from, to);
+      });
       return (data || []) as { user_id: string; role: UserRole; manager_id: string | null }[];
     },
     { emptyValue: [] as { user_id: string; role: UserRole; manager_id: string | null }[] },
