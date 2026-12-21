@@ -47,7 +47,7 @@ export function TeamPerformanceSheet({ stack, children, onSelectChild, onBack, o
     navigate(buildCollectionDrillDownUrl({
       quickFilter,
       subType,
-      ownerFilter: current.id,
+      ownerFilter: current.ownerId || current.id,
       month: selectedMonth,
     }));
   };
@@ -62,7 +62,7 @@ export function TeamPerformanceSheet({ stack, children, onSelectChild, onBack, o
     if (!isAgent || agentExtraCache[current.id]) return;
     let cancelled = false;
     setAgentExtraLoading(true);
-    fetchAgentExtraStats(current.id)
+    fetchAgentExtraStats(current.ownerId || current.id)
       .then((stats) => {
         if (!cancelled) setAgentExtraCache((prev) => ({ ...prev, [current.id]: stats }));
       })

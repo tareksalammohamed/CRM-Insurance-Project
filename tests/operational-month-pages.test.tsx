@@ -9,7 +9,7 @@ vi.mock('../src/features/closingExtensions/operationalMonthService', () => ({ fe
 vi.mock('../src/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock('../src/lib/branchContext', () => ({ useBranchContext: () => ({ currentBranchId: null }) }));
 vi.mock('../src/hooks/useReconnectRefetch', () => ({ useReconnectRefetch: vi.fn() }));
-vi.mock('../src/pages/Dashboard/services/dashboardService', () => ({ fetchDashboardScope: async () => ({ data: ['u'], status: 'online' }), fetchDashboardRawData: mocks.raw, fetchTeamUsers: async () => [], fetchDashboardBranchRoles: async () => new Map() }));
+vi.mock('../src/pages/Dashboard/services/dashboardService', () => ({ fetchDashboardScope: async () => ({ data: ['u'], status: 'online' }), fetchDashboardRawData: mocks.raw, fetchTeamUsers: async () => [], fetchDashboardBranchRoles: async () => new Map(), fetchDashboardAssignments: async () => [], fetchAssignmentSubtreeIds: async () => [], fetchDashboardAssignmentTeam: async () => [] }));
 vi.mock('../src/pages/Cancellations/services/cancellationService', () => ({ loadCancellationSummary: async () => ({ cancellationRate: 0, cancelledValue: 0 }) }));
 vi.mock('../src/features/customerFollowup/FollowupPanel', () => ({ PromiseDialog: () => null, FollowupWorkspaceButton: () => null }));
 vi.mock('../src/features/installments/PayInstallmentModal', () => ({ PayInstallmentModal: () => null }));

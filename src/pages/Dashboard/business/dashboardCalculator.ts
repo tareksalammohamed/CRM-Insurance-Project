@@ -38,18 +38,17 @@ export interface ComputeStatsParams {
   monthStart: Date;
   monthEnd: Date;
   target: number;
+  assignmentGroupIds?: string[];
 }
 
 export function computeDashboardStats({
-  customersCount, policies, installmentsRaw, paymentsRaw, userIds, monthStart, monthEnd, target,
+  customersCount, policies, installmentsRaw, paymentsRaw, userIds, monthStart, monthEnd, target, assignmentGroupIds,
 }: ComputeStatsParams): DashboardStats {
-  const filteredInstallments = installmentsRaw.filter(
-    (i: any) => userIds.includes(i.policy?.owner_id)
-  );
-
-  const filteredPayments = paymentsRaw.filter(
-    (p: any) => userIds.includes(p.installment?.policy?.owner_id)
-  );
+  const inScope = (row: any) => assignmentGroupIds !== undefined
+    ? assignmentGroupIds.includes(row?.assignment_group_id)
+    : userIds.includes(row?.owner_id);
+  const filteredInstallments = installmentsRaw.filter((i: any) => inScope(i.policy));
+  const filteredPayments = paymentsRaw.filter((p: any) => inScope(p.installment?.policy));
 
   const activePolicies = policies.filter((p) => p.status === 'active').length;
   const cancelledPolicies = policies.filter((p) => p.status === 'cancelled').length;
@@ -193,7 +192,7 @@ export function computeTeamPerformance(
 // يمكن حساب أي مستوى يتم الوصول إليه أثناء التنقل الهرمي داخل الـ Sheet دون
 // أي استعلامات إضافية (نفس البيانات المحمّلة أصلاً لبطاقة "أداء الفريق").
 export function computeTeamAchievementDetails(
-  teamUsers: { id: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean; deleted_at?: string | null }[],
+  teamUsers: { id: string; user_id?: string; name: string; role: string; target: number | null; manager_id: string | null; is_active: boolean; deleted_at?: string | null }[],
   payments: any[],
   // أقساط "المستحق هذا الشهر" (pending/overdue) — اختيارية حتى لا تنكسر أي
   // استدعاءات قديمة للدالة؛ تُستخدم فقط لحساب remainingNewProduction/
@@ -261,6 +260,7 @@ export function computeTeamAchievementDetails(
     const target = u.target || 0;
     result.set(u.id, {
       id: u.id,
+      ownerId: u.user_id || u.id,
       name: u.name,
       role: roleOfIn(branchRoles, u.id, u.role) as UserRole,
       managerId: branchRoles?.has(u.id) ? branchRoles.get(u.id)!.manager_id : u.manager_id,
@@ -278,10 +278,10 @@ export function computeTeamAchievementDetails(
   return result;
 }
 
-export function computeChartData(payments: any[], userIds: string[]) {
-  const filteredPayments = payments.filter(
-    (p: any) => userIds.includes(p.installment?.policy?.owner_id)
-  );
+export function computeChartData(payments: any[], userIds: string[], assignmentGroupIds?: string[]) {
+  const filteredPayments = payments.filter((p: any) => assignmentGroupIds !== undefined
+    ? assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)
+    : userIds.includes(p.installment?.policy?.owner_id));
 
   const production = filteredPayments
     .filter((p: any) => p.installment?.is_first)

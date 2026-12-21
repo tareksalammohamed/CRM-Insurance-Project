@@ -22,6 +22,7 @@ export interface UserBranchRole {
   valid_from_month: string;
   valid_to_month: string | null;
   manager_assignment_group_id: string | null;
+  target: number;
   user_id: string;
   branch_id: string;
   role: UserRole;

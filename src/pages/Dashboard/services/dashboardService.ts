@@ -44,20 +44,20 @@ const EMPTY_DASHBOARD_RAW: DashboardRawData = {
   paymentsRes: { data: [] },
 };
 
-export async function fetchDashboardRawData(userIds: string[], monthStartStr: string): Promise<DashboardRawData> {
+export async function fetchDashboardRawData(userIds: string[], monthStartStr: string, assignmentGroupIds?: string[]): Promise<DashboardRawData> {
   const result = await dalRead<DashboardRawData>(
-    `dashboard:raw:closing-v1:${userIds.slice().sort().join(',')}:${monthStartStr}`,
+    `dashboard:raw:closing-v2:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${monthStartStr}`,
     async () => {
       const [customersRes, policiesRes, installmentsRes, paymentsRes] = await Promise.all([
-        supabase.from('customers').select('id', { count: 'exact', head: true }).in('owner_id', userIds),
-        fetchAllRows((from, to) => supabase.from('policies').select('id, status, owner_id', { count: 'exact' }).in('owner_id', userIds).order('id').range(from, to)),
+        (assignmentGroupIds !== undefined ? supabase.from('customers').select('id', { count: 'exact', head: true }).in('assignment_group_id', assignmentGroupIds) : supabase.from('customers').select('id', { count: 'exact', head: true }).in('owner_id', userIds)),
+        fetchAllRows((from, to) => supabase.from('policies').select('id, status, owner_id, assignment_group_id', { count: 'exact' }).in(assignmentGroupIds !== undefined ? 'assignment_group_id' : 'owner_id', assignmentGroupIds !== undefined ? assignmentGroupIds : userIds).order('id').range(from, to)),
         fetchAllRows((from, to) => supabase
           .from('installments')
-          .select('id, amount, due_date, status, is_first, policy:policy_id(owner_id)', { count: 'exact' })
+          .select('id, amount, due_date, status, is_first, policy:policy_id(owner_id, assignment_group_id)', { count: 'exact' })
           .in('status', ['pending', 'overdue']).order('id').range(from, to)),
         fetchAllRows((from, to) => supabase
           .from('closing_payments')
-          .select('id, amount, payment_month:accounting_month, is_cancelled, installment:installment_id(is_first, policy:policy_id(owner_id))', { count: 'exact' })
+          .select('id, amount, payment_month:accounting_month, is_cancelled, installment:installment_id(is_first, policy:policy_id(owner_id, assignment_group_id))', { count: 'exact' })
           .eq('accounting_month', monthStartStr)
           .eq('is_cancelled', false).order('id').range(from, to)),
       ]);
@@ -139,4 +139,56 @@ export async function fetchAgentExtraStats(agentId: string): Promise<{ customers
     { emptyValue: { customersCount: 0, policiesCount: 0 } },
   );
   return result.data;
+}
+
+
+export interface DashboardAssignment {
+  assignment_group_id: string;
+  assignment_name: string | null;
+  role: string;
+  target: number;
+  branch_id: string;
+  branch?: { name: string } | null;
+}
+
+export async function fetchDashboardAssignments(userId: string, monthStartStr: string, branchId?: string | null): Promise<DashboardAssignment[]> {
+  let query = supabase.from('user_branch_roles')
+    .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
+    .eq('user_id', userId)
+    .lte('valid_from_month', monthStartStr)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
+    .order('created_at', { ascending: true });
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as unknown as DashboardAssignment[];
+}
+
+export async function fetchAssignmentSubtreeIds(assignmentGroupId: string, monthStartStr: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
+    p_assignment_group_id: assignmentGroupId,
+    p_as_of_month: monthStartStr,
+  });
+  if (error) throw error;
+  return (data || []) as string[];
+}
+
+export async function fetchDashboardAssignmentTeam(assignmentGroupIds: string[], monthStartStr: string) {
+  if (!assignmentGroupIds.length) return [];
+  const data = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+    .select('assignment_group_id, manager_assignment_group_id, role, target, user_id, valid_from_month, valid_to_month, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
+    .in('assignment_group_id', assignmentGroupIds)
+    .lte('valid_from_month', monthStartStr)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
+    .order('assignment_group_id').range(from, to));
+  return (data || []).map((r: any) => ({
+    id: r.assignment_group_id,
+    user_id: r.user_id,
+    name: r.user?.name || 'بدون اسم',
+    role: r.role,
+    target: Number(r.target || 0),
+    manager_id: r.manager_assignment_group_id,
+    is_active: r.user?.is_active ?? true,
+    deleted_at: r.user?.deleted_at ?? null,
+  }));
 }

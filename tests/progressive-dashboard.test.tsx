@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ raw: vi.fn(), scope: vi.fn(), team: vi.fn(), c
 vi.mock('../src/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock('../src/lib/branchContext', () => ({ useBranchContext: () => ({ currentBranchId: null }) }));
 vi.mock('../src/hooks/useReconnectRefetch', () => ({ useReconnectRefetch: vi.fn() }));
-vi.mock('../src/pages/Dashboard/services/dashboardService', () => ({ fetchDashboardScope: mocks.scope, fetchDashboardRawData: mocks.raw, fetchTeamUsers: mocks.team, fetchDashboardBranchRoles: async () => new Map() }));
+vi.mock('../src/pages/Dashboard/services/dashboardService', () => ({ fetchDashboardScope: mocks.scope, fetchDashboardRawData: mocks.raw, fetchTeamUsers: mocks.team, fetchDashboardBranchRoles: async () => new Map(), fetchDashboardAssignments: async () => [], fetchAssignmentSubtreeIds: async () => [], fetchDashboardAssignmentTeam: async () => [] }));
 vi.mock('../src/pages/Cancellations/services/cancellationService', () => ({ loadCancellationSummary: mocks.cancellations }));
 import { useDashboard } from '../src/pages/Dashboard/hooks/useDashboard';
 const original = Object.getOwnPropertyDescriptor(navigator, 'connection');

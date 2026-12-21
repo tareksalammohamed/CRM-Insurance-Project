@@ -97,6 +97,7 @@ export interface AddUserBranchRoleInput {
   managerId: string | null;
   managerAssignmentGroupId?: string | null;
   assignmentName?: string | null;
+  target?: number;
   validFromMonth?: string;
   isPrimary?: boolean;
 }
@@ -109,22 +110,31 @@ export async function addUserBranchRole(input: AddUserBranchRoleInput): Promise<
     manager_id: input.managerId,
     manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
     assignment_name: input.assignmentName?.trim() || null,
+    target: Math.max(0, Number(input.target) || 0),
     valid_from_month: input.validFromMonth || new Date().toISOString().slice(0, 10),
     is_primary: input.isPrimary ?? false,
   });
   if (error) throw error;
+  if (input.isPrimary) {
+    const { error: targetError } = await supabase.from('users').update({ target: Math.max(0, Number(input.target) || 0) }).eq('id', input.userId);
+    if (targetError) throw targetError;
+  }
 }
 
 export async function fetchUserBranchRolesForUser(userId: string): Promise<UserBranchRoleRow[]> {
   const result = await dalRead(
-    `branchesAdmin:userBranchRoles:byUser:${userId}`,
+    `branchesAdmin:userBranchRoles:byUser:${userId}:${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
     async () => {
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
       const { data, error } = await supabase
         .from('user_branch_roles')
         .select(
           '*, user:user_id(id, name, role), manager:manager_id(id, name), branch:branch_id(id, name, is_headquarters)'
         )
         .eq('user_id', userId)
+        .lte('valid_from_month', monthKey)
+        .or(`valid_to_month.is.null,valid_to_month.gt.${monthKey}`)
         .order('created_at', { ascending: true });
       if (error) throw error;
       return (data || []) as unknown as UserBranchRoleRow[];
@@ -139,6 +149,7 @@ export interface UpdateUserBranchRoleInput {
   managerId?: string | null;
   managerAssignmentGroupId?: string | null;
   assignmentName?: string | null;
+  target?: number;
   validFromMonth?: string;
   isPrimary?: boolean;
 }
@@ -149,10 +160,15 @@ export async function updateUserBranchRole(id: string, input: UpdateUserBranchRo
   if (input.managerId !== undefined) updates.manager_id = input.managerId;
   if (input.managerAssignmentGroupId !== undefined) updates.manager_assignment_group_id = input.managerAssignmentGroupId;
   if (input.assignmentName !== undefined) updates.assignment_name = input.assignmentName?.trim() || null;
+  if (input.target !== undefined) updates.target = Math.max(0, Number(input.target) || 0);
   if (input.validFromMonth !== undefined) updates.valid_from_month = input.validFromMonth;
   if (input.isPrimary !== undefined) updates.is_primary = input.isPrimary;
-  const { error } = await supabase.from('user_branch_roles').update(updates).eq('id', id);
+  const { data, error } = await supabase.from('user_branch_roles').update(updates).eq('id', id).select('user_id').single();
   if (error) throw error;
+  if (input.target !== undefined && input.isPrimary) {
+    const { error: targetError } = await supabase.from('users').update({ target: Math.max(0, Number(input.target) || 0) }).eq('id', data.user_id);
+    if (targetError) throw targetError;
+  }
 }
 
 export async function deleteUserBranchRole(id: string): Promise<void> {

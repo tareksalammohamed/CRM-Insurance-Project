@@ -46,6 +46,7 @@ export interface TeamPerformance {
 // إنشاء أي هدف جديد أو منطق حساب مختلف.
 export interface TeamMemberDetail {
   id: string;
+  ownerId?: string;
   name: string;
   role: UserRole;
   managerId: string | null;
