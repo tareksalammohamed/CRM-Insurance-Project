@@ -32,6 +32,7 @@ it('allows selecting the destination branch and exact active manager assignment 
   expect(section).toContain("m.branch_id === transferBranchId");
   expect(section).toContain('transferAssignmentSubtreeToBranch');
   expect(service).toContain("supabase.rpc('transfer_assignment_subtree_to_branch'");
+  expect(service).toContain('clearAllDataCache');
 });
 
 it('resolves branch hierarchy from the assignment version active in the selected month', () => {
