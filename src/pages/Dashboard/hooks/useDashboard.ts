@@ -93,13 +93,19 @@ export function useDashboard() {
     const request = cancellationGuard.start();
     setCancellationLoading(true);
     try {
-      const result = await read(() => loadCancellationSummary({ id: user.id, name: user.name, role: user.role }, currentBranchId), 2, () => cancellationGuard.isCurrent(request));
+      const cancellationMonth = format(startOfMonth(new Date()), 'yyyy-MM-dd');
+      const assignments = await fetchDashboardAssignments(user.id, cancellationMonth, currentBranchId);
+      const selected = selectedAssignmentId === 'all' ? assignments : assignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
+      const assignmentGroupIds = assignments.length
+        ? (await Promise.all(selected.map((a: any) => fetchAssignmentSubtreeIds(a.assignment_group_id, cancellationMonth)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
+        : undefined;
+      const result = await read(() => loadCancellationSummary({ id: user.id, name: user.name, role: user.role }, currentBranchId, assignmentGroupIds), 2, () => cancellationGuard.isCurrent(request));
       if (cancellationGuard.isCurrent(request)) setCancellationSummary(result);
     } catch (error) {
       if (isAbortedRead(error)) return;
       console.error('Error loading cancellation stats:', error);
     } finally { if (cancellationGuard.isCurrent(request)) setCancellationLoading(false); }
-  }, [user, currentBranchId, read, cancellationGuard]);
+  }, [user, currentBranchId, read, cancellationGuard, selectedAssignmentId]);
 
   const loadDashboardData = useCallback(async (silent = false) => {
     if (!operationalMonth.ready) return;

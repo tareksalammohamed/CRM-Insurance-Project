@@ -185,7 +185,12 @@ export function Reports() {
       // تقرير "نسبة الإلغاءات" لا يحتاج مطلقًا شجرة المستخدمين الفرعية (يعتمد
       // فقط على loadCancellationSummary) — تفادي استعلام RPC غير مستخدم له
       if (reportType === 'cancellations') {
-        result = await loadCancellationsReport();
+        const cancellationMonth = format(startOfMonth(new Date()), 'yyyy-MM-dd');
+        const selectedAssignments = selectedAssignmentId === 'all' ? reportAssignments : reportAssignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
+        const assignmentGroupIds = reportAssignments.length
+          ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, cancellationMonth)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
+          : undefined;
+        result = await loadCancellationsReport(assignmentGroupIds);
       } else {
 
         const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId);
@@ -330,7 +335,7 @@ export function Reports() {
 
   // تقرير "نسبة الإلغاءات" له فترة حساب ثابتة دائماً (أول يناير حتى نهاية
   // الشهر الحالي)، مستقلة عن فلاتر الفترة الخاصة بباقي التقارير
-  const loadCancellationsReport = async () => {
+  const loadCancellationsReport = async (assignmentGroupIds?: string[]) => {
     if (!user) return;
     const summary = await loadCancellationSummary({ id: user.id, name: user.name, role: user.role }, currentBranchId);
     const { data: reportData, chartData: chart } = computeCancellationsReport(summary);

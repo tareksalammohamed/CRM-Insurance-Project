@@ -36,14 +36,16 @@ export async function fetchCancelledPoliciesInYear(
   userIds: string[],
   yearStart: Date,
   periodEnd: Date,
+  assignmentGroupIds?: string[],
 ): Promise<RawCancelledPolicy[]> {
   const result = await dalRead(
-    `cancellations:cancelledInYear:${userIds.slice().sort().join(',')}:${yearStart.toISOString()}:${periodEnd.toISOString()}`,
+    `cancellations:cancelledInYear:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${yearStart.toISOString()}:${periodEnd.toISOString()}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('policies')
-        .select('id, policy_number, customer_id, owner_id, policy_type, start_date, premium_amount, cancelled_at, customer:customer_id(name)', { count: 'exact' })
+        .select('id, policy_number, customer_id, owner_id, assignment_group_id, policy_type, start_date, premium_amount, cancelled_at, customer:customer_id(name)', { count: 'exact' })
         .in('owner_id', userIds)
+        .in(assignmentGroupIds !== undefined ? 'assignment_group_id' : 'owner_id', assignmentGroupIds !== undefined ? assignmentGroupIds : userIds)
         .eq('status', 'cancelled')
         .not('cancelled_at', 'is', null)
         .gte('cancelled_at', yearStart.toISOString())
@@ -60,28 +62,28 @@ export async function fetchCancelledPoliciesInYear(
 // على مستوى العميل لأن payments/year2_payments لا تحتوي owner_id مباشرة.
 const EMPTY_COLLECTED_IN_PERIOD = { year1Payments: [] as any[], year2Payments: [] as any[] };
 
-export async function fetchAllCollectedInPeriod(yearStartStr: string, periodEndStr: string) {
+export async function fetchAllCollectedInPeriod(yearStartStr: string, periodEndStr: string, assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `cancellations:allCollected:${yearStartStr}:${periodEndStr}`,
+    `cancellations:allCollected:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : 'all'}:${yearStartStr}:${periodEndStr}`,
     async () => {
       const [year1Res, year2Res] = await Promise.all([
         fetchAllRows((from, to) => supabase
           .from('payments')
-          .select('amount, installment:installment_id(policy:policy_id(owner_id))', { count: 'exact' })
+          .select('amount, installment:installment_id(policy:policy_id(owner_id, assignment_group_id))', { count: 'exact' })
           .eq('is_cancelled', false)
           .gte('payment_month', yearStartStr)
           .lte('payment_month', periodEndStr).order('id').range(from, to)),
         fetchAllRows((from, to) => supabase
           .from('year2_payments')
-          .select('amount, policy:policy_id(owner_id)', { count: 'exact' })
+          .select('amount, policy:policy_id(owner_id, assignment_group_id)', { count: 'exact' })
           .eq('is_cancelled', false)
           .gte('payment_month', yearStartStr)
           .lte('payment_month', periodEndStr).order('id').range(from, to)),
       ]);
 
       return {
-        year1Payments: year1Res || [],
-        year2Payments: year2Res || [],
+        year1Payments: assignmentGroupIds !== undefined ? (year1Res || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : year1Res || [],
+        year2Payments: assignmentGroupIds !== undefined ? (year2Res || []).filter((p: any) => assignmentGroupIds.includes(p.policy?.assignment_group_id)) : year2Res || [],
       };
     },
     { emptyValue: EMPTY_COLLECTED_IN_PERIOD },
@@ -154,6 +156,7 @@ export const getYearStartStr = (yearStart: Date) => format(yearStart, 'yyyy-MM-d
 export async function loadCancellationSummary(
   viewer: { id: string; name: string; role: string },
   branchId?: string | null,
+  assignmentGroupIds?: string[],
 ) {
   const now = new Date();
   const yearStart = getYearStart();
@@ -165,9 +168,9 @@ export async function loadCancellationSummary(
 
   const [cancelledPolicies, users, { year1Payments: allYear1Payments, year2Payments: allYear2Payments }, branchRoles] =
     await Promise.all([
-      fetchCancelledPoliciesInYear(userIds, yearStart, periodEnd),
+      fetchCancelledPoliciesInYear(userIds, yearStart, periodEnd, assignmentGroupIds),
       fetchSubtreeUsers(userIds),
-      fetchAllCollectedInPeriod(yearStartStr, periodEndStr),
+      fetchAllCollectedInPeriod(yearStartStr, periodEndStr, assignmentGroupIds),
       fetchBranchRoleMap(branchId, userIds, true),
     ]);
 
