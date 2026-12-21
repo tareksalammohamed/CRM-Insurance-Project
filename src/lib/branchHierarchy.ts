@@ -33,7 +33,7 @@ export async function fetchUserSubtreeReadBranchAware(
   requireFresh = false,
   asOfMonth?: string | null,
 ): Promise<DalResult<string[]>> {
-  const result = await (requireFresh ? freshDalRead : dalRead)(
+  const result = await ((requireFresh || !!branchId) ? freshDalRead : dalRead)(
     `${cacheKeyPrefix}:subtree:${userId}:${branchId ?? 'none'}:${asOfMonth ?? 'current'}`,
     async () => {
       const fetchScope = async () => {
@@ -86,7 +86,7 @@ export async function fetchBranchRoleMap(
   const now = new Date();
   const effectiveMonth = asOfMonth ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 
-  const result = await (requireFresh ? freshDalRead : dalRead)(
+  const result = await ((requireFresh || !!branchId) ? freshDalRead : dalRead)(
     `branchRoleMap:${branchId}:${effectiveMonth}:${userIds.slice().sort().join(',')}`,
     async () => {
       const data = await fetchAllRows((from, to) => {
@@ -116,7 +116,7 @@ export async function fetchBranchAssignmentPeriods(
   startMonth: string,
   endMonth: string,
 ): Promise<BranchAssignmentPeriod[]> {
-  const result = await dalRead(
+  const result = await freshDalRead(
     `branchAssignmentPeriods:${branchId}:${startMonth}:${endMonth}`,
     () => fetchAllRows((from, to) => supabase
       .from('user_branch_roles')
@@ -135,7 +135,7 @@ export async function fetchBranchAssignmentGroupIdsAtMonth(
   branchId: string,
   monthStart: string,
 ): Promise<string[]> {
-  const result = await dalRead(
+  const result = await freshDalRead(
     `branchAssignmentGroupIds:${branchId}:${monthStart}`,
     async () => {
       const rows = await fetchAllRows((from, to) => supabase
