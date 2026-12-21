@@ -6,7 +6,7 @@ import { useNotify } from '../../lib/notify';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useReconnectRefetch } from '../../hooks/useReconnectRefetch';
-import { User, UserRole, ROLE_LABELS, canManageUsers, canResetOtherUserPassword } from '../../lib/supabase';
+import { User, UserRole, ROLE_LABELS, getRoleLevel, canManageUsers, canResetOtherUserPassword } from '../../lib/supabase';
 import { Plus, Shield } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -298,7 +298,7 @@ export function Users() {
   const [managerBranches, setManagerBranches] = useState<UserBranchRoleRow[]>([]);
   const managerAssignments = managerBranches.filter((row) => {
     const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
-    return row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth);
+    return row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth) && !!selectedRole && getRoleLevel(row.role) < getRoleLevel(selectedRole);
   });
 
   useEffect(() => {
@@ -312,7 +312,7 @@ export function Users() {
     fetchUserBranchRolesForUser(selectedManagerId).then((rows) => {
       if (!cancelled) {
         const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
-        const activeAssignments = rows.filter((row) => row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth));
+        const activeAssignments = rows.filter((row) => row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth) && !!selectedRole && getRoleLevel(row.role) < getRoleLevel(selectedRole));
         setManagerBranches(activeAssignments);
         if (activeAssignments.length === 1) {
           setValue('manager_assignment_group_id', activeAssignments[0].assignment_group_id);
@@ -324,7 +324,7 @@ export function Users() {
       if (!cancelled) setManagerBranches([]);
     });
     return () => { cancelled = true; };
-  }, [editingUser, selectedManagerId, setValue]);
+  }, [editingUser, selectedManagerId, selectedRole, setValue]);
 
   // ── guard ──────────────────────────────────────────────
   if (!canManage) {
