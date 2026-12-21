@@ -190,15 +190,22 @@ export function Reports() {
 
         const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId);
         const selectedAssignments = selectedAssignmentId === 'all' ? reportAssignments : reportAssignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
-        const assignmentGroupIds = reportAssignments.length
+        let assignmentGroupIds: string[] | undefined = reportAssignments.length
           ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
+        // لو اختار مستخدمًا بعينه، نضيّق نطاق التعيينات إلى تكليفاته هو وفريقه
+        // بدل الاكتفاء بتصفية user_id التي قد تخلط تكليفين للشخص نفسه.
+        if (selectedUserId && assignmentGroupIds !== undefined) {
+          const selectedUserAssignments = await fetchReportAssignments(selectedUserId, format(startOfMonth(start), 'yyyy-MM-dd'), currentBranchId);
+          const selectedUserGroups = (await Promise.all(selectedUserAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat();
+          const selectedSet = new Set(selectedUserGroups);
+          assignmentGroupIds = assignmentGroupIds.filter((id) => selectedSet.has(id));
+        }
         const assignmentUserIds = assignmentGroupIds !== undefined ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')) : baseUserIds;
-        // لو محدد مستخدم معين فى الفلتر: النطاق يبقى هو وكل اللي تحته بس
-        // (مقصور دايماً على نطاق المستخدم الحالي الأصلي كحماية إضافية)
-        const userIds = (selectedUserId
-          ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId)).filter((id) => baseUserIds.includes(id))
-          : assignmentUserIds).filter((id) => assignmentUserIds.includes(id));
+        // نحافظ على فلتر المستخدم داخل نطاق التكليف المختار.
+        const userIds = selectedUserId
+          ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId)).filter((id) => baseUserIds.includes(id) && assignmentUserIds.includes(id))
+          : assignmentUserIds;
 
         switch (reportType) {
           case 'customers':

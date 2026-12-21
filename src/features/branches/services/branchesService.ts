@@ -123,11 +123,10 @@ export async function addUserBranchRole(input: AddUserBranchRoleInput): Promise<
 
 export async function fetchUserBranchRolesForUser(userId: string): Promise<UserBranchRoleRow[]> {
   const result = await dalRead(
-    `branchesAdmin:userBranchRoles:byUser:${userId}`,
+    `branchesAdmin:userBranchRoles:byUser:${userId}:${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
     async () => {
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      const monthKey = monthStart.toISOString().slice(0, 10);
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
       const { data, error } = await supabase
         .from('user_branch_roles')
         .select(

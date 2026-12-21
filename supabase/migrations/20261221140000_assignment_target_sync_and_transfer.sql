@@ -2,6 +2,27 @@
 -- field, and preserve both the target and primary marker when an assignment is transferred.
 BEGIN;
 
+-- Older transfer versions marked the successor row non-primary and dropped
+-- its target. Restore the primary marker and target for currently active
+-- versions before installing the corrected transfer routine.
+UPDATE public.user_branch_roles AS active
+SET is_primary = true
+WHERE active.valid_to_month IS NULL
+  AND active.is_primary = false
+  AND EXISTS (
+    SELECT 1
+    FROM public.user_branch_roles AS history
+    WHERE history.assignment_group_id = active.assignment_group_id
+      AND history.is_primary = true
+  );
+
+UPDATE public.user_branch_roles AS assignment
+SET target = COALESCE(u.target, 0)
+FROM public.users AS u
+WHERE u.id = assignment.user_id
+  AND assignment.is_primary = true
+  AND assignment.valid_to_month IS NULL;
+
 CREATE OR REPLACE FUNCTION public.sync_primary_branch_role()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -169,7 +190,7 @@ BEGIN
     AND r.valid_from_month <= v_month
     AND (r.valid_to_month IS NULL OR r.valid_to_month > v_month)
     AND public.get_role_level(r.role) < public.get_role_level(v_current.role)
-  ORDER BY r.valid_from_month DESC
+  ORDER BY r.is_primary DESC, r.valid_from_month DESC
   LIMIT 1;
 
   IF NOT FOUND THEN
