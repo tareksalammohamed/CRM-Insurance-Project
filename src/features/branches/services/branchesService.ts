@@ -7,6 +7,7 @@
 // هذه الخدمة مرحلة أولى فقط: بتكتب/تقرأ من branches و user_branch_roles
 // بدون أي تأثير على users أو أي حاسبة/تقرير موجود.
 import { supabase } from '../../../lib/supabase';
+import { clearAllDataCache } from '../../../lib/dataCache';
 import { dalRead } from '../../../lib/dataAccessLayer';
 import type { Branch, UserBranchRoleRow, UserLookupRow } from '../types';
 import type { UserRole } from '../../../lib/supabase';
@@ -193,4 +194,5 @@ export async function transferAssignmentSubtreeToBranch(input: {
     p_effective_month: input.effectiveMonth,
   });
   if (error) throw error;
+  await clearAllDataCache();
 }
