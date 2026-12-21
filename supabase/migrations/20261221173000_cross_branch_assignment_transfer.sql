@@ -71,6 +71,44 @@ AS $$
   END;
 $$;
 
+-- Historical org-production reads must resolve both the caller and each
+-- selected user's subtree against the month being reported.
+CREATE OR REPLACE FUNCTION public.get_org_node_production_branch_aware(
+  p_user_ids uuid[],
+  p_month_start date,
+  p_branch_id uuid DEFAULT NULL
+) RETURNS TABLE(user_id uuid, production numeric)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO public
+AS $function$
+DECLARE
+  v_caller_subtree uuid[];
+BEGIN
+  v_caller_subtree := public.get_user_subtree_branch_aware_at_month(
+    auth.uid(), p_branch_id, p_month_start
+  );
+
+  RETURN QUERY
+  SELECT uid, COALESCE(SUM(pay.amount), 0)::numeric
+  FROM unnest(p_user_ids) AS uid
+  LEFT JOIN LATERAL (
+    SELECT payment.amount
+    FROM public.payments payment
+    JOIN public.installments installment ON installment.id = payment.installment_id
+    JOIN public.policies policy ON policy.id = installment.policy_id
+    WHERE policy.owner_id = ANY(
+      public.get_user_subtree_branch_aware_at_month(uid, p_branch_id, p_month_start)
+    )
+      AND payment.is_cancelled = false
+      AND COALESCE(payment.closing_month, payment.payment_month) = p_month_start
+  ) pay ON true
+  WHERE uid = ANY(v_caller_subtree)
+  GROUP BY uid;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.transfer_assignment_subtree_to_branch(
   p_assignment_group_id uuid,
   p_new_branch_id uuid,
