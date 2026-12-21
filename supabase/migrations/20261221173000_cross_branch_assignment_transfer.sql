@@ -15,7 +15,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $function$
 DECLARE
   v_result uuid[];
 BEGIN
@@ -49,7 +49,7 @@ BEGIN
 
   RETURN v_result;
 END;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.get_user_subtree_branch_aware_at_month(uuid, uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_user_subtree_branch_aware_at_month(uuid, uuid, date) TO authenticated, service_role;
