@@ -52,3 +52,5 @@ it('shows current, future and historical assignments without hard-deleting histo
   expect(section).toContain("roles.filter((row) => assignmentState(row) !== 'history').length > 1");
   expect(section).not.toContain('handleDelete');
 });
+
+// Final branch revision regression marker.
