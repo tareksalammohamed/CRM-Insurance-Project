@@ -4,6 +4,7 @@ import {
   createAssignmentGroupScopeKey,
   createAssignmentScope,
   filterByAssignmentGroup,
+  hasEmptyAssignmentScope,
 } from '../src/pages/Reports/services/assignmentScope';
 
 it('keeps an explicitly empty assignment scope separate from an unfiltered owner scope', () => {
@@ -13,6 +14,8 @@ it('keeps an explicitly empty assignment scope separate from an unfiltered owner
   expect(empty.column).toBe('assignment_group_id');
   expect(empty.ids).toEqual([]);
   expect(empty.cacheKey).not.toBe(owner.cacheKey);
+  expect(hasEmptyAssignmentScope([])).toBe(true);
+  expect(hasEmptyAssignmentScope(undefined)).toBe(false);
   expect(createAssignmentGroupScopeKey([])).not.toBe(createAssignmentGroupScopeKey(undefined));
 });
 
