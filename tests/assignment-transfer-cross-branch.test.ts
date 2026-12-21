@@ -22,6 +22,7 @@ it('moves the selected assignment subtree to another active branch while preserv
   expect(migration).toContain('financial_records_rewritten');
   expect(migration).toContain('history_preserved');
   expect(migration).toContain('moved_assignment_group_ids');
+  expect(migration).toContain('توجد تكليفات مستقبلية داخل المجموعة');
   expect(migration).toContain('REVOKE ALL ON FUNCTION public.transfer_assignment_subtree_to_branch');
 });
 
