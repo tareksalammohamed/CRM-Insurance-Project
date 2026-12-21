@@ -50,3 +50,5 @@ it('shows current, future and historical assignments without hard-deleting histo
   expect(section).toContain("!roles.some((row) => row.is_primary && assignmentState(row) !== 'history')");
   expect(section).not.toContain('handleDelete');
 });
+
+// CI guard: this regression suite is intentionally independent of production data.
