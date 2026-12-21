@@ -108,3 +108,5 @@
 - Anonymous execution was revoked from `get_my_profile()`; the function remains available to authenticated users and `service_role` only.
 - `get_email_by_phone()` remains intentionally exposed for phone-based login and is the remaining anonymous SECURITY DEFINER finding. Keep rate limiting and phone-login abuse controls in place.
 - `user_branch_roles` now has validated constraints for stable assignment identity, manager-assignment pairing, and valid effective-date ranges.
+
+- `cancel_severely_overdue_policies()` is now service-role only and runs from an active daily `pg_cron` job at 02:00 Cairo; opening the collection page no longer invokes a global write. The trigger-only `sync_primary_branch_role()` is also removed from the authenticated RPC surface.
