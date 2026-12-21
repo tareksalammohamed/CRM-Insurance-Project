@@ -13,18 +13,18 @@ import { fetchUserSubtreeIdsBranchAware, fetchUserSubtreeReadBranchAware, fetchB
 
 // نطاق المستخدم (نفسه + كل من تحته)، فى سياق فرع معيّن (المرحلة 3) لو
 // اتمرر branchId، وإلا نفس السلوك القديم العابر للفروع بالظبط.
-export async function fetchUserSubtreeIds(userId: string, branchId?: string | null): Promise<string[]> {
-  return fetchUserSubtreeIdsBranchAware('dashboard', userId, branchId);
+export async function fetchUserSubtreeIds(userId: string, branchId?: string | null, asOfMonth?: string): Promise<string[]> {
+  return fetchUserSubtreeIdsBranchAware('dashboard', userId, branchId, false, asOfMonth);
 }
 
 /** Preserve whether the hierarchy is live, cached or unavailable. */
-export async function fetchDashboardScope(userId: string, branchId?: string | null) {
-  return fetchUserSubtreeReadBranchAware('dashboard', userId, branchId);
+export async function fetchDashboardScope(userId: string, branchId?: string | null, asOfMonth?: string) {
+  return fetchUserSubtreeReadBranchAware('dashboard', userId, branchId, false, asOfMonth);
 }
 
 // خريطة role/manager_id الخاصة بنفس الفرع — تُستخدم فى بناء هرم "أداء
 // الفريق" داخل dashboardCalculator بدل users.manager_id/users.role العامين.
-export const fetchDashboardBranchRoles = (branchId: string | null, userIds: string[]) => fetchBranchRoleMap(branchId, userIds, true);
+export const fetchDashboardBranchRoles = (branchId: string | null, userIds: string[], asOfMonth?: string) => fetchBranchRoleMap(branchId, userIds, true, asOfMonth);
 
 // Preserve the raw inputs and expose read status so fallback data cannot look freshly verified.
 export interface DashboardRawData {
