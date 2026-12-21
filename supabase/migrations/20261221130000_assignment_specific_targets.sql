@@ -31,6 +31,7 @@ AS $$
     SELECT r.assignment_group_id, r.manager_assignment_group_id
     FROM public.user_branch_roles r
     WHERE r.assignment_group_id = p_assignment_group_id
+      AND r.user_id = auth.uid()
       AND r.valid_from_month <= date_trunc('month', p_as_of_month)::date
       AND (r.valid_to_month IS NULL OR r.valid_to_month > date_trunc('month', p_as_of_month)::date)
     UNION

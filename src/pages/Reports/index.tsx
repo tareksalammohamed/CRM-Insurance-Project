@@ -298,7 +298,7 @@ export function Reports() {
     // الثلاثة مستقلون (لا يعتمد أي منهم على نتيجة الآخر) — تنفيذهم بالتوازي
     // بدل التسلسل يقلّل زمن التحميل دون أي تغيير فى النتيجة
     const [agents, payments, dailyStats] = await Promise.all([
-      fetchAgentsForReport(userIds),
+      fetchAgentsForReport(userIds, assignmentGroupIds),
       fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
@@ -314,8 +314,8 @@ export function Reports() {
   };
 
   const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const leaders = await fetchUsersByRole(userIds, ['group_leader']);
-    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined);
+    const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds);
+    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'));
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
 
     return { data: { leaders: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };
@@ -341,8 +341,8 @@ export function Reports() {
   };
 
   const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor']);
-    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined);
+    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds);
+    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, !!assignmentGroupIds?.length, format(startOfMonth(start), 'yyyy-MM-dd'));
     const { details } = computeTeamPerformanceReport(performance, 'المراقب');
 
     return { data: { supervisors: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };

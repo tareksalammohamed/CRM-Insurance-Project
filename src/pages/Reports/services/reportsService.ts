@@ -134,10 +134,19 @@ export async function fetchInstallmentsDueInRange(userIds: string[], start: Date
   return result.data;
 }
 
-export async function fetchAgentsForReport(userIds: string[]) {
+export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:agentsForReport:v2:${userIds.slice().sort().join(',')}`,
+    `reports:agentsForReport:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
     async () => {
+      if (assignmentGroupIds?.length) {
+        const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+          .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
+          .in('assignment_group_id', assignmentGroupIds)
+          .in('role', ['agent', 'premium_agent'])
+          .order('assignment_group_id').range(from, to));
+        return (rows || []).filter((r: any) => r.user?.is_active && !r.user?.deleted_at)
+          .map((r: any) => ({ id: r.user_id, name: r.user?.name || '', target: Number(r.target || 0) }));
+      }
       const data = await fetchAllRows((from, to) => supabase
         .from('users')
         .select('id, name, target', { count: 'exact' })
@@ -212,10 +221,19 @@ export async function fetchSupervisoryPerformanceUsers(userIds: string[], branch
   return result.data;
 }
 
-export async function fetchUsersByRole(userIds: string[], roles: string[]) {
+export async function fetchUsersByRole(userIds: string[], roles: string[], assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:usersByRole:v2:${userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}`,
+    `reports:usersByRole:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}`,
     async () => {
+      if (assignmentGroupIds?.length) {
+        const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+          .select('assignment_group_id, user_id, target, role, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
+          .in('assignment_group_id', assignmentGroupIds)
+          .in('role', roles)
+          .order('assignment_group_id').range(from, to));
+        return (rows || []).filter((r: any) => r.user?.is_active && !r.user?.deleted_at)
+          .map((r: any) => ({ id: r.assignment_group_id, user_id: r.user_id, name: r.user?.name || '', target: Number(r.target || 0), role: r.role }));
+      }
       const data = await fetchAllRows((from, to) => supabase
         .from('users')
         .select('id, name, target', { count: 'exact' })
@@ -238,17 +256,20 @@ export async function fetchUsersByRole(userIds: string[], roles: string[]) {
 // من الحلقة رغم أنه نفس الاستعلام بالضبط في كل مرة — تم رفعه خارج الحلقة ليُنفَّذ مرة واحدة فقط
 // (تحسين أداء بحت، لا يغيّر أي نتيجة لأن نفس بيانات المدفوعات تُستخدم للتصفية بعدها).
 export async function fetchLeadersPerformance(
-  leaders: { id: string; name: string; target?: number | null }[],
+  leaders: { id: string; user_id?: string; name: string; target?: number | null }[],
   start: Date,
   end: Date,
   branchId: string | null = null,
   activityTargets?: ActivityTargets,
+  assignmentScoped = false,
+  monthStart?: string,
 ): Promise<{
   id: string; name: string; count: number; achieved: number; target: number;
   finalScore: number; financialRate: number; activityScore: number | null; financialOnly: boolean;
   ratingLabel: string; ratingColorClass: string; activity: ActivityScoreResult;
 }[]> {
-  const payments = await fetchSimplePaymentsInRange(start, end);
+  const performanceMonth = monthStart || format(start, 'yyyy-MM-dd');
+  const payments = await fetchSimplePaymentsInRange(start, end, assignmentScoped ? leaders.map((l: any) => l.id) : undefined);
   const performance: {
     id: string; name: string; count: number; achieved: number; target: number;
     finalScore: number; financialRate: number; activityScore: number | null; financialOnly: boolean;
@@ -256,14 +277,15 @@ export async function fetchLeadersPerformance(
   }[] = [];
 
   for (const leader of leaders) {
-    const teamIds = await fetchUserSubtreeIds(leader.id, branchId);
+    const teamAssignmentIds = assignmentScoped ? await fetchReportAssignmentSubtree(leader.id, performanceMonth) : [];
+    const teamIds = assignmentScoped ? await fetchUsersForAssignmentGroups(teamAssignmentIds, performanceMonth) : await fetchUserSubtreeIds(leader.id, branchId);
     // عدد الإيجنت الظاهر بجانب رئيس المجموعة يجب أن يعكس الإيجنت
     // التشغيليين فقط، لا المستخدمين المحذوفين أو غير النشطين الموجودين
     // داخل الشجرة التاريخية.
-    const activeAgents = await fetchUsersByRole(teamIds, ['agent', 'premium_agent']);
+    const activeAgents = assignmentScoped ? await fetchUsersByRole(teamIds, ['agent', 'premium_agent'], teamAssignmentIds) : await fetchUsersByRole(teamIds, ['agent', 'premium_agent']);
 
     const achieved = payments
-      .filter((p: any) => teamIds.includes(p.installment?.policy?.owner_id))
+      .filter((p: any) => assignmentScoped ? teamAssignmentIds.includes(p.installment?.policy?.assignment_group_id) : teamIds.includes(p.installment?.policy?.owner_id))
       .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
 
     const target = leader.target || 0;
