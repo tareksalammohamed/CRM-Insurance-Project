@@ -94,6 +94,7 @@ DECLARE
   v_group_ids uuid[];
   v_cycle boolean := false;
   v_policy_count integer := 0;
+  v_followup_count integer := 0;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'يجب تسجيل الدخول قبل تنفيذ النقل الإداري';
@@ -320,6 +321,24 @@ BEGIN
     AND branch_id IS DISTINCT FROM p_new_branch_id;
   GET DIAGNOSTICS v_policy_count = ROW_COUNT;
 
+  -- Follow-up history belongs to the moved customer/policy portfolio as well.
+  UPDATE public.customer_followup_status followup
+  SET branch_id = p_new_branch_id
+  WHERE followup.branch_id IS DISTINCT FROM p_new_branch_id
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.customers customer
+        WHERE customer.id = followup.customer_id
+          AND customer.assignment_group_id = ANY(v_group_ids)
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.policies policy
+        WHERE policy.id = followup.policy_id
+          AND policy.assignment_group_id = ANY(v_group_ids)
+      )
+    );
+  GET DIAGNOSTICS v_followup_count = ROW_COUNT;
+
   PERFORM public.log_activity(
     'user_transfer'::public.action_type,
     'user_assignment',
@@ -334,6 +353,7 @@ BEGIN
       'effective_month', v_month,
       'moved_assignment_group_ids', v_group_ids,
       'moved_policy_count', v_policy_count,
+      'moved_followup_count', v_followup_count,
       'history_preserved', true,
       'financial_records_rewritten', false
     ),
