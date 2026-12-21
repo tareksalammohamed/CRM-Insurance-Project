@@ -200,7 +200,9 @@ export type NotificationType =
   | 'policy_created'
   | 'policy_cancelled'
   | 'month_closing_upcoming'
-  | 'month_closing_completed';
+  | 'month_closing_completed'
+  | 'new_message'
+  | 'message_mention';
 
 export type ActivityLog = {
   id: string;
