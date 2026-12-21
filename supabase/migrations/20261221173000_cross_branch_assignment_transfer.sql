@@ -270,8 +270,21 @@ BEGIN
     SELECT 1 FROM public.user_branch_roles future_assignment
     WHERE future_assignment.assignment_group_id = ANY(v_group_ids)
       AND future_assignment.valid_from_month > v_month
+  ) OR EXISTS (
+    WITH RECURSIVE future_descendants AS (
+      SELECT future_assignment.assignment_group_id
+      FROM public.user_branch_roles future_assignment
+      WHERE future_assignment.manager_assignment_group_id = ANY(v_group_ids)
+        AND future_assignment.valid_from_month > v_month
+      UNION
+      SELECT child.assignment_group_id
+      FROM public.user_branch_roles child
+      JOIN future_descendants parent ON child.manager_assignment_group_id = parent.assignment_group_id
+      WHERE child.valid_from_month > v_month
+    )
+    SELECT 1 FROM future_descendants
   ) THEN
-    RAISE EXCEPTION 'توجد تكليفات مستقبلية داخل المجموعة. راجعها أولاً حتى لا يتعارض النقل مع تغيير إداري مجدول.';
+    RAISE EXCEPTION 'توجد تكليفات مستقبلية داخل المجموعة أو تابعة لها. راجعها أولاً حتى لا يتعارض النقل مع تغيير إداري مجدول.';
   END IF;
 
   -- Move the root first, then descendants. Stable assignment IDs keep all
