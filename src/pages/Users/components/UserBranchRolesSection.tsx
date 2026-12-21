@@ -167,7 +167,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         )
       : null;
     if (!transferBranchId) { setTransferError('اختر الفرع الجديد'); return; }
-    if (transferManagerAssignmentGroupId && !selectedManager) {
+    if (transferManagerAssignmentGroupId !== '__none__' && !selectedManager) {
       setTransferError('التكليف الإداري المختار غير صالح أو غير نشط في الفرع الجديد');
       return;
     }
