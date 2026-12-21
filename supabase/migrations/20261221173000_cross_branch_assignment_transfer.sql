@@ -155,6 +155,17 @@ BEGIN
     RAISE EXCEPTION 'الفرع الجديد غير موجود أو غير نشط';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM public.users caller
+    JOIN public.branches destination ON destination.id = p_new_branch_id
+    WHERE caller.id = auth.uid()
+      AND caller.role = 'development_manager'
+      AND destination.is_headquarters = true
+  ) THEN
+    RAISE EXCEPTION 'لا يمكن لمدير التطوير نقل التكليفات إلى الفرع الرئيسي';
+  END IF;
+
   PERFORM pg_advisory_xact_lock(hashtext(p_assignment_group_id::text));
 
   SELECT * INTO v_root
@@ -168,6 +179,17 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'التكليف غير موجود أو غير فعال في شهر النقل';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.users caller
+    JOIN public.branches source_branch ON source_branch.id = v_root.branch_id
+    WHERE caller.id = auth.uid()
+      AND caller.role = 'development_manager'
+      AND source_branch.is_headquarters = true
+  ) THEN
+    RAISE EXCEPTION 'لا يمكن لمدير التطوير نقل تكليفات الفرع الرئيسي';
   END IF;
 
   IF v_root.branch_id = p_new_branch_id
