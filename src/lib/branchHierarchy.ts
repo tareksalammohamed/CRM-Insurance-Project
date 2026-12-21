@@ -116,29 +116,41 @@ export async function fetchBranchAssignmentPeriods(
   startMonth: string,
   endMonth: string,
 ): Promise<BranchAssignmentPeriod[]> {
-  return fetchAllRows((from, to) => supabase
-    .from('user_branch_roles')
-    .select('assignment_group_id, valid_from_month, valid_to_month', { count: 'exact' })
-    .eq('branch_id', branchId)
-    .lte('valid_from_month', endMonth)
-    .or('valid_to_month.is.null,valid_to_month.gt.' + startMonth)
-    .order('assignment_group_id')
-    .range(from, to)) as Promise<BranchAssignmentPeriod[]>;
+  const result = await dalRead(
+    `branchAssignmentPeriods:${branchId}:${startMonth}:${endMonth}`,
+    () => fetchAllRows((from, to) => supabase
+      .from('user_branch_roles')
+      .select('assignment_group_id, valid_from_month, valid_to_month', { count: 'exact' })
+      .eq('branch_id', branchId)
+      .lte('valid_from_month', endMonth)
+      .or('valid_to_month.is.null,valid_to_month.gt.' + startMonth)
+      .order('assignment_group_id')
+      .range(from, to)) as Promise<BranchAssignmentPeriod[]>,
+    { emptyValue: [] as BranchAssignmentPeriod[] },
+  );
+  return result.data;
 }
 
 export async function fetchBranchAssignmentGroupIdsAtMonth(
   branchId: string,
   monthStart: string,
 ): Promise<string[]> {
-  const rows = await fetchAllRows((from, to) => supabase
-    .from('user_branch_roles')
-    .select('assignment_group_id', { count: 'exact' })
-    .eq('branch_id', branchId)
-    .lte('valid_from_month', monthStart)
-    .or('valid_to_month.is.null,valid_to_month.gt.' + monthStart)
-    .order('assignment_group_id')
-    .range(from, to));
-  return Array.from(new Set((rows || []).map((row: any) => row.assignment_group_id).filter(Boolean)));
+  const result = await dalRead(
+    `branchAssignmentGroupIds:${branchId}:${monthStart}`,
+    async () => {
+      const rows = await fetchAllRows((from, to) => supabase
+        .from('user_branch_roles')
+        .select('assignment_group_id', { count: 'exact' })
+        .eq('branch_id', branchId)
+        .lte('valid_from_month', monthStart)
+        .or('valid_to_month.is.null,valid_to_month.gt.' + monthStart)
+        .order('assignment_group_id')
+        .range(from, to));
+      return Array.from(new Set((rows || []).map((row: any) => row.assignment_group_id).filter(Boolean)));
+    },
+    { emptyValue: [] as string[] },
+  );
+  return result.data;
 }
 
 export function assignmentBelongsToBranchAtMonth(
