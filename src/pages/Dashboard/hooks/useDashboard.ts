@@ -20,6 +20,10 @@ import { loadCancellationSummary } from '../../Cancellations/services/cancellati
 import { TEAM_PERFORMANCE_SECTIONS } from '../constants';
 import { useReconnectRefetch } from '../../../hooks/useReconnectRefetch';
 
+type DashboardTeamReadResult =
+  | { mode: 'assignment'; users: any[] }
+  | { mode: 'legacy'; users: any[]; roles: Map<string, BranchRoleInfo> };
+
 export function useDashboard() {
   const { user } = useAuth();
   const { currentBranchId } = useBranchContext();
@@ -120,7 +124,7 @@ export function useDashboard() {
         const assignmentGroupIds = assignments.length
           ? (await Promise.all(selected.map((a: any) => fetchAssignmentSubtreeIds(a.assignment_group_id, monthStartStr)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
-        const team = read(() => assignmentGroupIds !== undefined
+        const team = read<DashboardTeamReadResult>(() => assignmentGroupIds !== undefined
           ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr).then(users => ({ mode: 'assignment' as const, users }))
           : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ mode: 'legacy' as const, users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
@@ -165,7 +169,7 @@ export function useDashboard() {
       if ('error' in teamResult) throw teamResult.error;
       const assignmentMode = teamResult.data.mode === 'assignment';
       const teamUsers = teamResult.data.users;
-      const branchRoles = assignmentMode ? new Map() : teamResult.data.roles;
+      const branchRoles = teamResult.data.mode === 'assignment' ? new Map<string, BranchRoleInfo>() : teamResult.data.roles;
       const scopedPayments = assignmentMode && assignmentGroupIds !== undefined ? payments.filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)).map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
       const scopedInstallments = assignmentMode && assignmentGroupIds !== undefined ? installments.filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)).map((i: any) => ({ ...i, policy: { ...i.policy, owner_id: i.policy?.assignment_group_id } })) : installments;
       if (requestId !== dashboardRequestIdRef.current) return;
