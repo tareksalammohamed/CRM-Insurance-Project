@@ -45,6 +45,13 @@ const ACTION_FILTER_OPTIONS = [
   {"value": "payment_cancel", "label": "إلغاء سداد", "group": "السداد"},
   {"value": "year2_payment_create", "label": "تحصيل سنة ثانية", "group": "تحصيل السنة الثانية"},
   {"value": "year2_payment_cancel", "label": "إلغاء تحصيل سنة ثانية", "group": "تحصيل السنة الثانية"},
+  {"value": "policy_delete", "label": "حذف وثيقة", "group": "الوثائق"},
+  {"value": "policy_auto_cancel", "label": "إلغاء تلقائي لوثيقة", "group": "الوثائق"},
+  {"value": "backup_export", "label": "تصدير نسخة احتياطية", "group": "النظام"},
+  {"value": "message_delete_all", "label": "حذف الرسائل القديمة", "group": "النظام"},
+  {"value": "ai_settings_update", "label": "تعديل إعدادات الذكاء الاصطناعي", "group": "الذكاء الاصطناعي"},
+  {"value": "ai_provider_update", "label": "تعديل مزود الذكاء الاصطناعي", "group": "الذكاء الاصطناعي"},
+  {"value": "ai_provider_test", "label": "اختبار مزود الذكاء الاصطناعي", "group": "الذكاء الاصطناعي"},
   {"value": "month_close", "label": "تقفيل شهر", "group": "التقفيل"},
   {"value": "month_open", "label": "فتح شهر", "group": "التقفيل"},
 ];
@@ -74,7 +81,14 @@ const ACTION_CONFIG: Record<ActionType, { label: string; icon: any; color: strin
   role_update: { label: 'تعديل صلاحية', icon: Shield, color: 'text-warning-600 bg-warning-100' },
   target_update: { label: 'تعديل تارجت', icon: DollarSign, color: 'text-warning-600 bg-warning-100' },
   year2_payment_create: { label: 'تحصيل سنة ثانية', icon: DollarSign, color: 'text-success-600 bg-success-100' },
-  year2_payment_cancel: { label: 'إلغاء تحصيل سنة ثانية', icon: XCircle, color: 'text-error-600 bg-error-100' }
+  year2_payment_cancel: { label: 'إلغاء تحصيل سنة ثانية', icon: XCircle, color: 'text-error-600 bg-error-100' },
+  policy_delete: { label: 'حذف وثيقة', icon: FileText, color: 'text-error-600 bg-error-100' },
+  policy_auto_cancel: { label: 'إلغاء تلقائي لوثيقة', icon: XCircle, color: 'text-error-600 bg-error-100' },
+  backup_export: { label: 'تصدير نسخة احتياطية', icon: History, color: 'text-info-600 bg-info-100' },
+  message_delete_all: { label: 'حذف الرسائل القديمة', icon: History, color: 'text-secondary-600 bg-secondary-100' },
+  ai_settings_update: { label: 'تعديل إعدادات الذكاء الاصطناعي', icon: Settings, color: 'text-warning-600 bg-warning-100' },
+  ai_provider_update: { label: 'تعديل مزود الذكاء الاصطناعي', icon: Shield, color: 'text-warning-600 bg-warning-100' },
+  ai_provider_test: { label: 'اختبار مزود الذكاء الاصطناعي', icon: Shield, color: 'text-info-600 bg-info-100' }
 };
 
 export function ActivityLog() {
