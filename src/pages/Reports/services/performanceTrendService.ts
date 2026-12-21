@@ -21,7 +21,6 @@ export async function fetchPerformanceTrend(userId: string, branchId: string | n
         const { data, error } = await supabase.from('closing_payments')
           .select('id, amount, payment_month:accounting_month, installment:installment_id!inner(is_first, policy:policy_id!inner(owner_id, assignment_group_id))')
           .in('installment.policy.owner_id', userIds)
-          .gte('accounting_month', start)
           .gte('accounting_month', start).lt('accounting_month', endKey)
           .eq('is_cancelled', false).order('id').range(offset, offset + 499);
         if (error) throw error;

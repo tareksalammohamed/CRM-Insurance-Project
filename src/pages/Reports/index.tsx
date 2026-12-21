@@ -394,6 +394,7 @@ export function Reports() {
 
   if (reportType === 'trend') return <div className="workspace-page space-y-5">
     <PageHeader title="اتجاه الأداء" subtitle="تطور الإنتاج والتحصيل عبر الشهور ضمن صلاحياتك والفرع المختار" />
+    {reportAssignments.length > 1 && <div className="card p-3 print:hidden"><label htmlFor="trend-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label><select id="trend-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}><option value="all">كل الإدارات</option>{reportAssignments.map((a: any) => <option key={a.assignment_group_id} value={a.assignment_group_id}>{a.assignment_name || a.role} — {a.branch?.name || 'بدون فرع'}</option>)}</select></div>}
     <div className="card grid gap-4 sm:grid-cols-2 print:hidden">
       <ReportPicker value={reportType} onSelect={setReportType} groups={[
         { title: 'التقارير', options: mainReportButtons },
