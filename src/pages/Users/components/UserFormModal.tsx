@@ -54,6 +54,15 @@ export function UserFormModal({
 
           {/* Form */}
           <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
+            {/* Keep transfers at the top of the edit dialog, before personal details. */}
+            {editingUser && (
+              <section className="space-y-2" aria-label="النقل الإداري والتبعية">
+                <p className="text-sm font-semibold text-primary-700">النقل الإداري والتبعية</p>
+                <p className="text-xs text-secondary-600">اختر نقل إداري بجوار التكليف الحالي المطلوب نقله، وليس تعديل المدير المباشر.</p>
+                <UserBranchRolesSection userId={editingUser.id} />
+              </section>
+            )}
+
 
             {/* Name */}
             <div className="form-group">
@@ -186,8 +195,7 @@ export function UserFormModal({
               </div>
             </div>
 
-            {/* الأوضاع الوظيفية (الفروع) — لمستخدم موجود بالفعل بس (له id) */}
-            {editingUser && <UserBranchRolesSection userId={editingUser.id} />}
+            
 
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t border-secondary-200">
