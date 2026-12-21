@@ -184,6 +184,7 @@ export async function saveUser(data: UserFormData, editingUser: User | null): Pr
       manager_id: data.manager_id || null,
       target:     data.target || 0,
       branch_id:  data.branch_id || null,
+      manager_assignment_group_id: data.manager_assignment_group_id || null,
     }),
   });
 
