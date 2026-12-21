@@ -101,7 +101,7 @@ BEGIN
     WHERE r.user_id = p_new_manager_id AND r.branch_id = v_current.branch_id
       AND r.valid_from_month <= v_month
       AND (r.valid_to_month IS NULL OR r.valid_to_month > v_month)
-      AND public.get_role_level(r.role) < public.get_role_level(v_current.role)
+      AND public.get_role_level(r.role) < public.get_role_level(p_new_role)
     ORDER BY r.is_primary DESC, r.valid_from_month DESC LIMIT 1;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'المدير الجديد غير صالح أو غير نشط في نفس الفرع أو درجته الوظيفية غير مناسبة';
@@ -128,7 +128,7 @@ BEGIN
   END IF;
 
   IF v_current.valid_from_month = v_month THEN
-    UPDATE public.user_branch_roles SET manager_id = p_new_manager_id,
+    UPDATE public.user_branch_roles SET role = p_new_role, manager_id = p_new_manager_id,
       manager_assignment_group_id = v_manager.assignment_group_id, updated_at = now()
     WHERE id = v_current.id RETURNING id INTO v_new_id;
   ELSE
@@ -138,7 +138,7 @@ BEGIN
       user_id, branch_id, role, manager_id, manager_assignment_group_id,
       is_primary, assignment_group_id, assignment_name, valid_from_month, target
     ) VALUES (
-      v_current.user_id, v_current.branch_id, v_current.role, p_new_manager_id,
+      v_current.user_id, v_current.branch_id, p_new_role, p_new_manager_id,
       v_manager.assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
       v_current.assignment_name, v_month, v_current.target
     ) RETURNING id INTO v_new_id;
@@ -166,7 +166,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.transfer_user_assignment_to_group(
-  p_assignment_group_id uuid, p_new_manager_id uuid, p_new_manager_assignment_group_id uuid, p_effective_month date
+  p_assignment_group_id uuid, p_new_manager_id uuid, p_new_manager_assignment_group_id uuid, p_new_role public.user_role, p_effective_month date
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -199,7 +199,7 @@ BEGIN
     WHERE r.user_id = p_new_manager_id AND r.assignment_group_id = p_new_manager_assignment_group_id AND r.branch_id = v_current.branch_id
       AND r.valid_from_month <= v_month
       AND (r.valid_to_month IS NULL OR r.valid_to_month > v_month)
-      AND public.get_role_level(r.role) < public.get_role_level(v_current.role)
+      AND public.get_role_level(r.role) < public.get_role_level(p_new_role)
     ORDER BY r.is_primary DESC, r.valid_from_month DESC LIMIT 1;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'المدير الجديد غير صالح أو غير نشط في نفس الفرع أو درجته الوظيفية غير مناسبة';
@@ -226,7 +226,7 @@ BEGIN
   END IF;
 
   IF v_current.valid_from_month = v_month THEN
-    UPDATE public.user_branch_roles SET manager_id = p_new_manager_id,
+    UPDATE public.user_branch_roles SET role = p_new_role, manager_id = p_new_manager_id,
       manager_assignment_group_id = v_manager.assignment_group_id, updated_at = now()
     WHERE id = v_current.id RETURNING id INTO v_new_id;
   ELSE
@@ -236,7 +236,7 @@ BEGIN
       user_id, branch_id, role, manager_id, manager_assignment_group_id,
       is_primary, assignment_group_id, assignment_name, valid_from_month, target
     ) VALUES (
-      v_current.user_id, v_current.branch_id, v_current.role, p_new_manager_id,
+      v_current.user_id, v_current.branch_id, p_new_role, p_new_manager_id,
       v_manager.assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
       v_current.assignment_name, v_month, v_current.target
     ) RETURNING id INTO v_new_id;
@@ -302,7 +302,7 @@ BEGIN
   IF v_row.manager_id IS DISTINCT FROM p_manager_id
      OR v_row.manager_assignment_group_id IS DISTINCT FROM p_manager_assignment_group_id THEN
     SELECT public.transfer_user_assignment_to_group(
-      v_row.assignment_group_id, p_manager_id, p_manager_assignment_group_id, v_month
+      v_row.assignment_group_id, p_manager_id, p_manager_assignment_group_id, p_role, v_month
     ) INTO v_target_id;
     SELECT * INTO v_row FROM public.user_branch_roles
     WHERE id = v_target_id FOR UPDATE;
@@ -354,10 +354,10 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.validate_assignment_manager_chain() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.transfer_user_assignment_to_group(uuid, uuid, uuid, date) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.transfer_user_assignment_to_group(uuid, uuid, uuid, public.user_role, date) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.update_user_assignment(uuid, public.user_role, uuid, uuid, text, numeric) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.end_user_assignment(uuid, date) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.transfer_user_assignment_to_group(uuid, uuid, uuid, date) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.transfer_user_assignment_to_group(uuid, uuid, uuid, public.user_role, date) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.update_user_assignment(uuid, public.user_role, uuid, uuid, text, numeric) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.end_user_assignment(uuid, date) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.transfer_user_assignment(uuid, uuid, date) TO authenticated, service_role;

@@ -24,7 +24,7 @@ it('keeps customer, policy, installment, payment and document ownership attached
 
 it('validates manager assignment identity, grade and circular hierarchy', () => {
   expect(migration).toContain('r.user_id = p_new_manager_id AND r.assignment_group_id = p_new_manager_assignment_group_id');
-  expect(migration).toContain('public.get_role_level(v_manager.role) < public.get_role_level(v_current.role)');
+  expect(migration).toContain('public.get_role_level(r.role) < public.get_role_level(p_new_role)');
   expect(migration).toContain('لا يمكن إنشاء تبعية دائرية');
   expect(migration).toContain('لا يمكن نقل التكليف أسفل أحد تابعيه');
 });
