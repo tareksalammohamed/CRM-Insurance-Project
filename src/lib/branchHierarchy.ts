@@ -34,7 +34,7 @@ export async function fetchUserSubtreeReadBranchAware(
   asOfMonth?: string | null,
 ): Promise<DalResult<string[]>> {
   const result = await (requireFresh ? freshDalRead : dalRead)(
-    `${cacheKeyPrefix}:subtree:${userId}:${branchId ?? 'none'}`,
+    `${cacheKeyPrefix}:subtree:${userId}:${branchId ?? 'none'}:${asOfMonth ?? 'current'}`,
     async () => {
       const fetchScope = async () => {
         const { data, error } = branchId
@@ -54,7 +54,7 @@ export async function fetchUserSubtreeReadBranchAware(
         if (error) throw error;
         return (data as string[]) || [userId];
       };
-      return requireFresh ? fetchScope() : pendingRead(`hierarchy:${userId}:${branchId ?? 'none'}`, fetchScope);
+      return requireFresh ? fetchScope() : pendingRead(`hierarchy:${userId}:${branchId ?? 'none'}:${asOfMonth ?? 'current'}`, fetchScope);
     },
     { emptyValue: [userId] },
   );
@@ -85,7 +85,7 @@ export async function fetchBranchRoleMap(
   if (!branchId || userIds.length === 0) return new Map();
 
   const result = await (requireFresh ? freshDalRead : dalRead)(
-    `branchRoleMap:${branchId}:${userIds.slice().sort().join(',')}`,
+    `branchRoleMap:${branchId}:${asOfMonth ?? 'current'}:${userIds.slice().sort().join(',')}`,
     async () => {
       const data = await fetchAllRows((from, to) => {
         let query = supabase.from('user_branch_roles')
