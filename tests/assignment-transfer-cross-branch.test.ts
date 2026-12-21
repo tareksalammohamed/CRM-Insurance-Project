@@ -25,6 +25,7 @@ it('moves the selected assignment subtree to another active branch while preserv
   expect(migration).toContain('moved_assignment_group_ids');
   expect(migration).toContain('توجد تكليفات مستقبلية داخل المجموعة');
   expect(migration).toContain('REVOKE ALL ON FUNCTION public.transfer_assignment_subtree_to_branch');
+  expect(migration).toContain('لا يمكن لمدير التطوير نقل التكليفات إلى الفرع الرئيسي');
 });
 
 it('allows selecting the destination branch and exact active manager assignment in the user form', () => {
