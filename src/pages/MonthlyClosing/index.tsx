@@ -117,9 +117,9 @@ export function MonthlyClosing() {
       // 2. كل المستخدمين تحت المستخدم الحالي — فى سياق الفرع الحالي
       // (currentBranchId من BranchProvider العام)، عبر user_branch_roles
       // بدل الاعتماد المباشر على users.manager_id.
-      const ids = await fetchUserSubtreeIds(user!.id, currentBranchId);
+      const ids = await fetchUserSubtreeIds(user!.id, currentBranchId, monthStr);
       const usersData = await fetchUsersByIds(ids);
-      const branchRoles = await fetchBranchRoleMap(currentBranchId, ids);
+      const branchRoles = await fetchBranchRoleMap(currentBranchId, ids, monthStr);
 
       // فروع مودال الطباعة: مقصورة على الفروع التابعة للنطاق الحالي (ids)
       // بس، مش كل فروع التطبيق.
