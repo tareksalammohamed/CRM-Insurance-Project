@@ -1,5 +1,5 @@
 import { friendlyError, getErrorCode } from '../../../lib/errorMessages';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, Pencil, Check, X as XIcon, Star } from 'lucide-react';
 import clsx from 'clsx';
 import { ROLE_LABELS, getRoleLevel, type UserRole } from '../../../lib/supabase';
@@ -205,7 +205,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             <p className="text-xs text-secondary-400 py-2">لا توجد أوضاع وظيفية مسجّلة بعد</p>
           )}
           {roles.map((r) => (
-            <>
+            <Fragment key={r.assignment_group_id}>
             <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-secondary-200 bg-secondary-50/50">
               {editingId === r.id ? (
                 <div className="flex-1 grid grid-cols-2 gap-2">
@@ -300,7 +300,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                 </div>
               </div>
             )}
-            </>
+            </Fragment>
           ))}
         </div>
       )}
