@@ -107,7 +107,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         assignmentName: newAssignmentName,
         target: Number(newTarget) || 0,
         validFromMonth: `${newValidFromMonth}-01`,
-        isPrimary: roles.length === 0,
+        isPrimary: !roles.some((row) => row.is_primary && assignmentState(row) !== 'history'),
       });
       setShowAdd(false);
       setNewBranchId(''); setNewManagerId(''); setNewManagerAssignmentGroupId('');
