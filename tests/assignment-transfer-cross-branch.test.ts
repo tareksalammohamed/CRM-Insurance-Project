@@ -38,6 +38,8 @@ it('allows selecting the destination branch and exact active manager assignment 
 
 it('resolves branch hierarchy from the assignment version active in the selected month', () => {
   expect(migration).toContain('get_user_subtree_branch_aware_at_month');
+  expect(migration).toContain('get_org_node_production_branch_aware');
+  expect(migration).toContain('p_month_start');
   expect(hierarchy).toContain("supabase.rpc('get_user_subtree_branch_aware_at_month'");
   expect(closing).toContain('fetchUserSubtreeIds(user!.id, currentBranchId, monthStr)');
   expect(closing).toContain('fetchBranchRoleMap(currentBranchId, ids, monthStr)');
