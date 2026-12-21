@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
-const migration = readFileSync(new URL('../supabase/migrations/20261221150000_assignment_history_and_transfer_safety.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../supabase/migrations/20261221135749_assignment_history_and_transfer_safety.sql', import.meta.url), 'utf8');
 const service = readFileSync(new URL('../src/features/branches/services/branchesService.ts', import.meta.url), 'utf8');
 const section = readFileSync(new URL('../src/pages/Users/components/UserBranchRolesSection.tsx', import.meta.url), 'utf8');
 

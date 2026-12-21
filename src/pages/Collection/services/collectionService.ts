@@ -71,17 +71,6 @@ export interface FetchInstallmentsResult {
   totalPages: number;
 }
 
-// ===================================
-// تحميل الأقساط — مُصحَّح
-// ===================================
-// تُستدعى مرة عند فتح صفحة التحصيل: تُلغي أي وثيقة (نشطة/موقوفة) عندها قسط
-// غير مسدد فات على استحقاقه 3 شهور كاملة أو أكثر — قبل حساب فلتر "المتأخر"،
-// عشان الوثائق دي تخرج من "المتأخر" أول ما توصل للحد ده مباشرة.
-export async function cancelSeverelyOverduePolicies(): Promise<void> {
-  const { error } = await supabase.rpc('cancel_severely_overdue_policies');
-  if (error) throw error;
-}
-
 const EMPTY_INSTALLMENTS_RESULT: FetchInstallmentsResult = { installments: [], totalCount: 0, totalPages: 1 };
 
 export async function fetchInstallments({ quickFilter, subType, ownerFilter, page, searchQuery, branchId = null, monthStart = null }: FetchInstallmentsParams): Promise<FetchInstallmentsResult> {

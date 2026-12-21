@@ -86,11 +86,11 @@
 | `supabase/functions/admin-update-user/index.ts` | حماية تحديث المستخدمين وفحص حالة المستدعي والصلاحيات. |
 | `supabase/functions/ai-gateway/index.ts` | حدود الطلبات ومصادر الصور وrate limit وفحص الحساب. |
 | `supabase/functions/ai-test-connection/index.ts` | حماية اختبار مزودي الذكاء الاصطناعي للمشرف الأعلى. |
-| `supabase/migrations/20260825000000_remove_internal_messaging_system.sql` | حذف الرسائل الفردية وغرفة الفريق وبياناتها. |
-| `supabase/migrations/20260825010000_security_hardening.sql` | hardening وtrigger وsearch path وصلاحيات الدوال غير المرتبطة بالرسائل. |
-| `supabase/migrations/20260825020000_revoke_anon_function_execution.sql` | سحب صلاحيات `anon` الصريحة. |
-| `supabase/migrations/20260825030000_authenticated_rpc_allowlist.sql` | allowlist دقيقة لصلاحيات `authenticated`. |
-| `supabase/migrations/20260825040000_fix_remaining_function_search_paths.sql` | إصلاح تحذيرات search path المتبقية. |
+| `supabase/migrations/20260825065428_remove_internal_messaging_system_20260825.sql` | حذف الرسائل الفردية وغرفة الفريق وبياناتها. |
+| `supabase/migrations/20260825064449_security_hardening_20260825.sql` | hardening وtrigger وsearch path وصلاحيات الدوال غير المرتبطة بالرسائل. |
+| `supabase/migrations/20260825064719_revoke_anon_function_execution_20260825.sql` | سحب صلاحيات `anon` الصريحة. |
+| `supabase/migrations/20260825064946_authenticated_rpc_allowlist_20260825.sql` | allowlist دقيقة لصلاحيات `authenticated`. |
+| `supabase/migrations/20260825065254_fix_remaining_function_search_paths_20260825.sql` | إصلاح تحذيرات search path المتبقية. |
 | `src/hooks/useAuth.tsx` و`src/lib/offlineQueue.ts` | تنظيف الجلسة والطابور عند تسجيل الخروج. |
 | `src/lib/htmlEscape.ts` وملفات الطباعة والتصدير | منع إدخال HTML غير موثوق. |
 | `src/pages/DataImport/services/dataImportService.ts` | حدود الاستيراد وحماية Formula Injection. |
@@ -101,3 +101,12 @@
 [1]: https://supabase.com/docs/guides/database/database-linter "Supabase Database Linter"
 [2]: https://supabase.com/docs/guides/database/functions "Supabase Database Functions"
 [3]: https://supabase.com/docs/guides/auth/password-security "Supabase Password Security"
+
+
+## December 21 database reconciliation
+
+- Anonymous execution was revoked from `get_my_profile()`; the function remains available to authenticated users and `service_role` only.
+- `get_email_by_phone()` remains intentionally exposed for phone-based login and is the remaining anonymous SECURITY DEFINER finding. Keep rate limiting and phone-login abuse controls in place.
+- `user_branch_roles` now has validated constraints for stable assignment identity, manager-assignment pairing, and valid effective-date ranges.
+
+- `cancel_severely_overdue_policies()` is now service-role only and runs from an active daily `pg_cron` job at 00:00 UTC (02:00 Cairo in winter / 03:00 in summer); opening the collection page no longer invokes a global write. The trigger-only `sync_primary_branch_role()` is also removed from the authenticated RPC surface.

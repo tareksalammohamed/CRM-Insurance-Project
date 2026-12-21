@@ -55,7 +55,9 @@ export type Customer = {
   request_expiry_note?: string | null;
   id: string;
   name: string;
-  national_id?: string;
+  national_id?: string | null;
+  assignment_group_id?: string | null;
+  is_imported?: boolean;
   phone?: string;
   address?: string;
   birth_date?: string;
@@ -80,6 +82,9 @@ export type Policy = {
   customer_id: string;
   owner_id: string;
   policy_type: PolicyType;
+  branch_id?: string;
+  nature?: PolicyNature;
+  assignment_group_id?: string | null;
   start_date: string;
   payment_method: PaymentMethod;
   premium_amount: number;
@@ -119,7 +124,9 @@ export type PaymentMethod = 'monthly' | 'quarterly' | 'semi_annual' | 'annual';
 // لو فيه سجلات قديمة فى قاعدة البيانات لسه بالحالة دي (نادر، بيتم تحويلها
 // تلقائياً لـ "نشطة" فى الهجرة 20260713000000)، فبيتعامل معاها العرض بنفس
 // شكل "نشط" افتراضياً لأن مفيش أي مسار جديد هيُنتج الحالة دي تانى.
-export type PolicyStatus = 'active' | 'cancelled';
+export type PolicyStatus = 'active' | 'suspended' | 'cancelled';
+
+export type PolicyNature = 'new' | 'existing';
 
 export type Installment = {
   id: string;
@@ -153,6 +160,9 @@ export type Payment = {
   cancelled_at?: string;
   cancelled_by_user_id?: string;
   cancel_reason?: string;
+  is_historical?: boolean;
+  closing_month?: string | null;
+  closing_extension_id?: string | null;
   created_at: string;
 };
 
@@ -190,7 +200,9 @@ export type NotificationType =
   | 'policy_created'
   | 'policy_cancelled'
   | 'month_closing_upcoming'
-  | 'month_closing_completed';
+  | 'month_closing_completed'
+  | 'new_message'
+  | 'message_mention';
 
 export type ActivityLog = {
   id: string;
@@ -230,7 +242,14 @@ export type ActionType =
   | 'role_update'
   | 'target_update'
   | 'year2_payment_create'
-  | 'year2_payment_cancel';
+  | 'year2_payment_cancel'
+  | 'policy_delete'
+  | 'policy_auto_cancel'
+  | 'backup_export'
+  | 'message_delete_all'
+  | 'ai_settings_update'
+  | 'ai_provider_update'
+  | 'ai_provider_test';
 
 export type MonthlyClosing = {
   id: string;
@@ -281,6 +300,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 
 export const POLICY_STATUS_LABELS: Record<PolicyStatus, string> = {
   active: 'نشط',
+  suspended: 'موقوف (سجل قديم)',
   cancelled: 'ملغى'
 };
 

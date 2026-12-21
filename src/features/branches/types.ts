@@ -11,8 +11,8 @@ export interface Branch {
   // "الفرع الرئيسي" (مقر السوبر أدمن فقط) — راجع migration 058_add_headquarters_branch.
   // هذا هو المعيار الفعلي المعتمد فى قاعدة البيانات لتمييزه، مش ترتيبه الزمني.
   is_headquarters: boolean;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface UserBranchRole {

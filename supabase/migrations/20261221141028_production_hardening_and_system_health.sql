@@ -113,7 +113,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $function$
 BEGIN
   INSERT INTO public.ai_provider_runtime_stats (
     provider,
@@ -164,7 +164,7 @@ BEGIN
     last_runtime_error = CASE WHEN p_success THEN NULL ELSE left(p_error, 500) END,
     updated_at = now();
 END;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.record_ai_provider_runtime(text, boolean, integer, text, integer)
   FROM PUBLIC, anon, authenticated;
@@ -178,7 +178,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, cron
-AS $
+AS $function$
 DECLARE
   v_result jsonb;
 BEGIN
@@ -266,7 +266,7 @@ BEGIN
 
   RETURN v_result;
 END;
-$$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.get_system_health(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_system_health(uuid) TO service_role;

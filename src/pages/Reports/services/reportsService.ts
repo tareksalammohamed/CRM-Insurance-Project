@@ -1,6 +1,7 @@
 import { fetchAllRows } from '../../../lib/fetchAllRows';
 import { customerRequestStatus } from '../../../lib/customerRequestStatus';
 import { supabase } from '../../../lib/supabase';
+import { createAssignmentScope, createAssignmentGroupScopeKey, filterByAssignmentGroup, hasEmptyAssignmentScope } from './assignmentScope';
 import { format } from 'date-fns';
 import { freshDalRead as dalRead } from '../../../lib/dataAccessLayer';
 import { fetchUserSubtreeIdsBranchAware, fetchBranchRoleMap } from '../../../lib/branchHierarchy';
@@ -47,6 +48,7 @@ export async function fetchCustomerRequestsReport(
   filter: CustomerRequestFilter = 'all',
   assignmentGroupIds?: string[],
 ) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
     `reports:customerRequests:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${start.toISOString()}:${end.toISOString()}:${filter}`,
     async () => {
@@ -62,13 +64,14 @@ export async function fetchCustomerRequestsReport(
 }
 
 export async function fetchPoliciesForOwners(userIds: string[], assignmentGroupIds?: string[]) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
-    `reports:policiesForOwners:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}`,
+    `reports:policiesForOwners:${createAssignmentScope(userIds, assignmentGroupIds).cacheKey}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('policies')
         .select('id, policy_number, status, policy_type, start_date, assignment_group_id, customer:customer_id(name), owner:owner_id(name)', { count: 'exact' })
-        .in(assignmentGroupIds?.length ? 'assignment_group_id' : 'owner_id', assignmentGroupIds?.length ? assignmentGroupIds : userIds)
+        .in(createAssignmentScope(userIds, assignmentGroupIds).column, createAssignmentScope(userIds, assignmentGroupIds).ids)
         .order('start_date', { ascending: false }).order('id').range(from, to));
       return data || [];
     },
@@ -78,8 +81,9 @@ export async function fetchPoliciesForOwners(userIds: string[], assignmentGroupI
 }
 
 export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGroupIds?: string[]) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
-    `reports:paymentsInRange:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || 'all'}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:paymentsInRange:closing-v2:${createAssignmentGroupScopeKey(assignmentGroupIds)}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('closing_payments')
@@ -89,7 +93,7 @@ export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGro
         .gte('accounting_month', format(start, 'yyyy-MM-dd'))
         .lte('accounting_month', format(end, 'yyyy-MM-dd'))
         .eq('is_cancelled', false).order('id').range(from, to));
-      return assignmentGroupIds !== undefined ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
+      return filterByAssignmentGroup(data || [], assignmentGroupIds, (p: any) => p.installment?.policy?.assignment_group_id);
     },
     { emptyValue: [] as any[] },
   );
@@ -97,6 +101,7 @@ export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGro
 }
 
 export async function fetchAllInstallmentsWithPolicy(assignmentGroupIds?: string[]) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
     `reports:allInstallmentsWithPolicy:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : 'all'}`,
     async () => {
@@ -117,8 +122,9 @@ export async function fetchAllInstallmentsWithPolicy(assignmentGroupIds?: string
 // includeFirst=false (افتراضي، تحصيل الأقساط الدورية فقط): يستبعد أول قسط
 // (إنتاج جديد). includeFirst=true (الإجمالي غير المتفصل): يشمل الكل
 export async function fetchInstallmentsDueInRange(userIds: string[], start: Date, end: Date, includeFirst = false, assignmentGroupIds?: string[]) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
-    `reports:installmentsDueInRange:${includeFirst ? 'all' : 'recurring'}:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:installmentsDueInRange:${includeFirst ? 'all' : 'recurring'}:${createAssignmentScope(userIds, assignmentGroupIds).cacheKey}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('installments')
@@ -135,6 +141,7 @@ export async function fetchInstallmentsDueInRange(userIds: string[], start: Date
 }
 
 export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds?: string[], monthStart?: string) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
     `reports:agentsForReport:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${monthStart || 'current'}`,
     async () => {
@@ -164,8 +171,9 @@ export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds
 }
 
 export async function fetchSimplePaymentsInRange(start: Date, end: Date, assignmentGroupIds?: string[]) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
-    `reports:simplePaymentsInRange:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || 'all'}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:simplePaymentsInRange:closing-v2:${createAssignmentGroupScopeKey(assignmentGroupIds)}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('closing_payments')
@@ -173,7 +181,7 @@ export async function fetchSimplePaymentsInRange(start: Date, end: Date, assignm
         .gte('accounting_month', format(start, 'yyyy-MM-dd'))
         .lte('accounting_month', format(end, 'yyyy-MM-dd'))
         .eq('is_cancelled', false).order('id').range(from, to));
-      return assignmentGroupIds?.length ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
+      return filterByAssignmentGroup(data || [], assignmentGroupIds, (p: any) => p.installment?.policy?.assignment_group_id);
     },
     { emptyValue: [] as any[] },
   );
@@ -202,6 +210,7 @@ export async function fetchUsersInSubtree(userIds: string[]) {
 }
 
 export async function fetchSupervisoryPerformanceUsers(userIds: string[], branchId: string | null = null, assignmentGroupIds?: string[], monthStart?: string) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
     `reports:supervisoryPerformanceUsers:v3:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${branchId || 'all'}:${monthStart || 'current'}`,
     async () => {
@@ -242,6 +251,7 @@ export async function fetchSupervisoryPerformanceUsers(userIds: string[], branch
 }
 
 export async function fetchUsersByRole(userIds: string[], roles: string[], assignmentGroupIds?: string[], monthStart?: string) {
+  if (hasEmptyAssignmentScope(assignmentGroupIds)) return [];
   const result = await dalRead(
     `reports:usersByRole:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}:${monthStart || 'current'}`,
     async () => {
