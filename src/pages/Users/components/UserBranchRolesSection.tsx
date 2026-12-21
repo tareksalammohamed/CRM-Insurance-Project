@@ -230,6 +230,9 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         </div>
       ) : (
         <div className="space-y-2">
+          {!roles.some((r) => assignmentState(r) === 'active') && roles.length > 0 && (
+            <p className="text-xs text-secondary-600 py-2">لا يوجد تكليف نشط في الشهر الحالي يمكن نقله.</p>
+          )}
           {roles.length === 0 && (
             <p className="text-xs text-secondary-400 py-2">لا توجد أوضاع وظيفية مسجّلة بعد</p>
           )}
@@ -293,7 +296,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                       </button>
                     )}
                     {assignmentState(r) === 'active' && (
-                      <button type="button" onClick={() => { setTransferringId(transferringId === r.assignment_group_id ? null : r.assignment_group_id); setTransferManagerAssignmentGroupId(''); setTransferBranchId(r.branch_id); setTransferError(null); }} title="نقل إداري" className="px-2 py-1 rounded-lg hover:bg-primary-50 text-primary-700 text-xs font-medium">
+                      <button type="button" onClick={() => { setTransferringId(transferringId === r.assignment_group_id ? null : r.assignment_group_id); setTransferManagerAssignmentGroupId(''); setTransferBranchId(r.branch_id); setTransferError(null); }} title="نقل إداري" className="btn btn-primary btn-sm whitespace-nowrap">
                         نقل إداري
                       </button>
                     )}
