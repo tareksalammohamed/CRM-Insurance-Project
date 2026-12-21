@@ -143,6 +143,10 @@ BEGIN
       RAISE EXCEPTION 'لا يمكن تحديد تكليف مدير بدون تحديد المدير';
     END IF;
   ELSE
+    IF p_new_manager_id = v_root.user_id THEN
+      RAISE EXCEPTION 'لا يمكن أن يكون المستخدم مديرًا مباشرًا لنفسه';
+    END IF;
+
     SELECT * INTO v_manager
     FROM public.user_branch_roles r
     WHERE r.user_id = p_new_manager_id
@@ -218,9 +222,10 @@ BEGIN
       WHERE child.valid_from_month <= v_month
         AND (child.valid_to_month IS NULL OR child.valid_to_month > v_month)
     )
-    SELECT DISTINCT ON (assignment_group_id) assignment_group_id, user_id, depth
+    SELECT assignment_group_id, user_id, min(depth) AS depth
     FROM subtree
-    ORDER BY assignment_group_id, depth
+    GROUP BY assignment_group_id, user_id
+    ORDER BY min(depth), assignment_group_id
   LOOP
     SELECT * INTO v_row
     FROM public.user_branch_roles r
