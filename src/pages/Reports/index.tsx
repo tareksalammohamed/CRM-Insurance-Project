@@ -131,7 +131,7 @@ export function Reports() {
     setSelectableUsers([]);
     if (user) void (async () => {
       try {
-        const baseIds = await fetchUserSubtreeIds(user.id, currentBranchId);
+        const baseIds = await fetchUserSubtreeIds(user.id, currentBranchId, monthStart);
         const list = await fetchUsersInSubtree(baseIds);
         if (current) setSelectableUsers(list);
       } catch (error) { console.error('Error loading report users:', error); }
@@ -193,7 +193,7 @@ export function Reports() {
         result = await loadCancellationsReport(assignmentGroupIds);
       } else {
 
-        const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId);
+        const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId, format(startOfMonth(end), 'yyyy-MM-dd'));
         const selectedAssignments = selectedAssignmentId === 'all' ? reportAssignments : reportAssignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
         let assignmentGroupIds: string[] | undefined = reportAssignments.length
           ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(end), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
@@ -209,7 +209,7 @@ export function Reports() {
         const assignmentUserIds = assignmentGroupIds !== undefined ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd')) : baseUserIds;
         // نحافظ على فلتر المستخدم داخل نطاق التكليف المختار.
         const userIds = selectedUserId
-          ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId)).filter((id) => baseUserIds.includes(id) && assignmentUserIds.includes(id))
+          ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId, format(startOfMonth(end), 'yyyy-MM-dd'))).filter((id) => baseUserIds.includes(id) && assignmentUserIds.includes(id))
           : assignmentUserIds;
 
         switch (reportType) {

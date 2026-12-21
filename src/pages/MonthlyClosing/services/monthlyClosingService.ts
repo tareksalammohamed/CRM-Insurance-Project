@@ -29,13 +29,13 @@ export async function fetchClosingRecord(monthStr: string) {
 // نطاق "الفرع" (المرحلة 3): لو branchId اتمرر، الشجرة بتتبنى من
 // user_branch_roles الخاصة بيه بس (عبر get_user_subtree_branch_aware)؛
 // من غيره بترجع لنفس سلوك get_user_subtree الأصلي العابر للفروع.
-export async function fetchUserSubtreeIds(userId: string, branchId?: string | null): Promise<string[]> {
-  return fetchUserSubtreeIdsBranchAware('monthlyClosing', userId, branchId, true);
+export async function fetchUserSubtreeIds(userId: string, branchId?: string | null, asOfMonth?: string): Promise<string[]> {
+  return fetchUserSubtreeIdsBranchAware('monthlyClosing', userId, branchId, true, asOfMonth);
 }
 
 // خريطة role/manager_id الخاصة بنفس الفرع لكل مستخدم فى النطاق — تُستخدم
 // فى بناء الهرم داخل monthlyClosingCalculator بدل users.manager_id العام.
-export const fetchBranchRoleMap = (branchId: string | null | undefined, ids: string[]) => readBranchRoleMap(branchId, ids, true);
+export const fetchBranchRoleMap = (branchId: string | null | undefined, ids: string[], asOfMonth?: string) => readBranchRoleMap(branchId, ids, true, asOfMonth);
 
 // فروع نطاق الطباعة: بدل عرض كل فروع التطبيق (fetchBranches الخاصة بشاشة
 // إدارة الفروع)، بترجع بس الفروع الفعلية اللي أعضاء النطاق الحالي (ids —

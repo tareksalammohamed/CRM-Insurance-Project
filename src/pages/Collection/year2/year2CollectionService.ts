@@ -8,6 +8,7 @@ import {
 } from 'date-fns';
 import type { Year2Payment, Year2EligiblePolicy, Year2ReportRow, PrintPeriodType, Year2QuickFilter, Year2CollectionStatus } from './types';
 import { dalRead, readStatusMessage } from '../../../lib/dataAccessLayer';
+import { fetchBranchAssignmentPeriods, assignmentBelongsToBranchAtMonth } from '../../../lib/branchHierarchy';
 
 const PAGE_SIZE = 10;
 
@@ -86,7 +87,7 @@ export async function fetchYear2EligiblePolicies(
   const nowStr = format(new Date(), 'yyyy-MM-dd');
 
   const result = await dalRead(
-    `year2:eligiblePolicies:${page}:${searchQuery.trim()}:${oneYearAgoStr}:${branchId ?? 'none'}:${quickFilter ?? 'all'}:${nowStr}`,
+    `year2:eligiblePolicies:v2:${page}:${searchQuery.trim()}:${oneYearAgoStr}:${branchId ?? 'none'}:${quickFilter ?? 'all'}:${nowStr}`,
     async () => {
       // `{ count: 'exact' }` لازم يتحدد على الـselect الأساسي نفسه — استدعاء
       // select تانى على البيلدر الناتج بيقبل الأعمدة فقط وبيتجاهل خيار العدد
@@ -345,12 +346,18 @@ export async function fetchYear2Report(
   const { start, end } = getPrintRange(periodType, referenceDate);
 
   const result = await dalRead(
-    `year2:report:${periodType}:${start}:${end}:${branchId ?? 'none'}`,
+    `year2:report:v2:${periodType}:${start}:${end}:${branchId ?? 'none'}`,
     async () => {
+      const startMonth = format(startOfMonth(new Date(start)), 'yyyy-MM-dd');
+      const endMonth = format(startOfMonth(new Date(end)), 'yyyy-MM-dd');
+      const branchPeriods = branchId
+        ? await fetchBranchAssignmentPeriods(branchId, startMonth, endMonth)
+        : null;
+      // Historical branch ownership is resolved from the assignment version active in payment_month.
       // فلتر الفرع هنا مبني على الوثيقة نفسها (policy.branch_id)، نفس مبدأ
       // فلتر الفرع فى تحصيلات السنة الأولى — !inner ضروري عشان نقدر نفلتر
       // على عمود من جدول مرتبط
-      let query = supabase
+      const query = supabase
         .from('year2_payments')
         .select(
           branchId
@@ -361,14 +368,13 @@ export async function fetchYear2Report(
         .gte('payment_date', start)
         .lte('payment_date', end);
 
-      if (branchId) {
-        query = query.eq('policy.branch_id', branchId);
-      }
-
       const { data, error } = await query.order('payment_date', { ascending: true });
 
       if (error) throw error;
-      return (data as unknown as Year2ReportRow[]) || [];
+      const rows = (data as unknown as Year2ReportRow[]) || [];
+      return branchPeriods
+        ? rows.filter((row: any) => assignmentBelongsToBranchAtMonth(row.policy?.assignment_group_id, format(startOfMonth(new Date(row.payment_month || row.payment_date)), 'yyyy-MM-dd'), branchPeriods))
+        : rows;
     },
     { emptyValue: [] as Year2ReportRow[] },
   );

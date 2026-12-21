@@ -14,8 +14,8 @@ import { computeActivityScore, computeFinalScore, type ActivityTargets, type Act
 // نطاق المستخدم (هو + كل من تحته)، فى نطاق الفرع الحالي المختار لو موجود
 // (BranchProvider العام) — بترجع لنفس السلوك القديم (عابر للفروع) لو
 // branchId فاضي، راجع lib/branchHierarchy.ts لتفاصيل التوافق مع الخلف.
-export async function fetchUserSubtreeIds(userId: string, branchId: string | null = null): Promise<string[]> {
-  return fetchUserSubtreeIdsBranchAware('reports', userId, branchId, true);
+export async function fetchUserSubtreeIds(userId: string, branchId: string | null = null, asOfMonth?: string): Promise<string[]> {
+  return fetchUserSubtreeIdsBranchAware('reports', userId, branchId, true, asOfMonth);
 }
 
 export async function fetchCustomersInRange(userIds: string[], start: Date, end: Date) {

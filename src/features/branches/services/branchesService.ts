@@ -7,6 +7,7 @@
 // هذه الخدمة مرحلة أولى فقط: بتكتب/تقرأ من branches و user_branch_roles
 // بدون أي تأثير على users أو أي حاسبة/تقرير موجود.
 import { supabase } from '../../../lib/supabase';
+import { clearAllDataCache } from '../../../lib/dataCache';
 import { dalRead } from '../../../lib/dataAccessLayer';
 import type { Branch, UserBranchRoleRow, UserLookupRow } from '../types';
 import type { UserRole } from '../../../lib/supabase';
@@ -174,4 +175,28 @@ export async function endUserBranchRole(id: string, effectiveMonth: string): Pro
 // Kept as a defensive compatibility export: assignment history is never hard-deleted.
 export async function deleteUserBranchRole(_id: string): Promise<void> {
   throw new Error('الحذف النهائي للتكليفات متوقف للحفاظ على السجل التاريخي. استخدم إنهاء التكليف.');
+}
+
+
+/** ينقل التكليف وكل شجرته الإدارية إلى فرع جديد مع حفظ نسخ الفترات السابقة. */
+export async function transferAssignmentSubtreeToBranch(input: {
+  assignmentGroupId: string;
+  newBranchId: string;
+  newManagerId: string | null;
+  newManagerAssignmentGroupId: string | null;
+  effectiveMonth: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('transfer_assignment_subtree_to_branch', {
+    p_assignment_group_id: input.assignmentGroupId,
+    p_new_branch_id: input.newBranchId,
+    p_new_manager_id: input.newManagerId,
+    p_new_manager_assignment_group_id: input.newManagerAssignmentGroupId,
+    p_effective_month: input.effectiveMonth,
+  });
+  if (error) throw error;
+  try {
+    await clearAllDataCache();
+  } catch {
+    // Cache invalidation is best-effort; the committed transfer remains successful.
+  }
 }

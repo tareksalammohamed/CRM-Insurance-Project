@@ -5,7 +5,7 @@ import {
   fetchInstallmentsByPolicyId, payInstallment, cancelInstallmentPayment,
 } from '../../../features/installments/installmentsService';
 import { dalRead, readStatusMessage } from '../../../lib/dataAccessLayer';
-import { fetchUserSubtreeIdsBranchAware } from '../../../lib/branchHierarchy';
+import { fetchUserSubtreeIdsBranchAware, fetchBranchAssignmentGroupIdsAtMonth } from '../../../lib/branchHierarchy';
 import { classifyYear2Status } from '../year2/year2CollectionService';
 
 
@@ -164,35 +164,45 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
   const dayEndIso   = endOfDay(now).toISOString();
 
   const result = await dalRead(
-    `collection:quickStats:closing-v1:${monthStartStr}:${format(now, 'yyyy-MM-dd')}:${branchId ?? 'none'}`,
+    `collection:quickStats:closing-v2:${monthStartStr}:${format(now, 'yyyy-MM-dd')}:${branchId ?? 'none'}`,
     async () => {
-      // فلتر الفرع الحالي (لو موجود): بنجيب معه عمود الفرع المرتبط (مباشرة
-      // على installments عبر policy، أو على مستوى أعمق على payments عبر
-      // installment.policy) ونفلتر النتيجة فى الجافاسكريبت — أبسط وأضمن من
-      // فلتر PostgREST متداخل على علاقتين، ونفس أسلوب الفلترة المستخدم أصلاً
-      // فى باقي النظام
-      const installmentsBranchSelect = branchId ? ', policy:policy_id!inner(branch_id,status)' : ', policy:policy_id!inner(status)';
-      const paymentsBranchSelect = branchId ? ', installment:installment_id!inner(policy:policy_id!inner(branch_id,status))' : ', installment:installment_id!inner(policy:policy_id!inner(status))';
-      const matchesBranch = (row: any, path: 'policy' | 'installment'): boolean => {
+      // Branch ownership is evaluated from the assignment version active in
+      // the selected accounting month, not mutable policies.branch_id.
+      const branchAssignmentIds = branchId
+        ? await fetchBranchAssignmentGroupIdsAtMonth(branchId, monthStartStr)
+        : null;
+      const branchAssignmentSet = branchAssignmentIds ? new Set(branchAssignmentIds) : null;
+      const currentMonthStart = format(startOfMonth(now), 'yyyy-MM-dd');
+      const todayBranchAssignmentIds = branchId && currentMonthStart !== monthStartStr
+        ? await fetchBranchAssignmentGroupIdsAtMonth(branchId, currentMonthStart)
+        : branchAssignmentIds;
+      const todayBranchAssignmentSet = todayBranchAssignmentIds ? new Set(todayBranchAssignmentIds) : null;
+      const installmentsBranchSelect = branchId ? ', policy:policy_id!inner(assignment_group_id,status)' : ', policy:policy_id!inner(status)';
+      const paymentsBranchSelect = branchId ? ', installment:installment_id!inner(policy:policy_id!inner(assignment_group_id,status))' : ', installment:installment_id!inner(policy:policy_id!inner(status))';
+      const matchesBranch = (row: any, path: 'policy' | 'installment', assignmentSet = branchAssignmentSet): boolean => {
         if (!branchId) return true;
-        const branch = path === 'policy' ? row.policy?.branch_id : row.installment?.policy?.branch_id;
-        return branch === branchId;
+        const groupId = path === 'policy' ? row.policy?.assignment_group_id : row.installment?.policy?.assignment_group_id;
+        return !!groupId && !!assignmentSet?.has(groupId);
       };
 
       let year2PoliciesQuery = supabase
         .from('policies')
-        .select('id, start_date')
+        .select('id, start_date, assignment_group_id')
         .eq('status', 'active')
         .lte('start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PoliciesQuery = year2PoliciesQuery.eq('branch_id', branchId);
+      if (branchId) year2PoliciesQuery = todayBranchAssignmentIds?.length
+        ? year2PoliciesQuery.in('assignment_group_id', todayBranchAssignmentIds)
+        : year2PoliciesQuery.eq('id', '00000000-0000-0000-0000-000000000000');
 
       let year2PaymentsQuery = supabase
         .from('year2_payments')
-        .select('policy_id, amount, payment_month, policy:policy_id!inner(start_date,status,branch_id)')
+        .select('policy_id, amount, payment_month, policy:policy_id!inner(start_date,status,assignment_group_id)')
         .eq('is_cancelled', false)
         .eq('policy.status', 'active')
         .lte('policy.start_date', format(subMonths(now, 12), 'yyyy-MM-dd'));
-      if (branchId) year2PaymentsQuery = year2PaymentsQuery.eq('policy.branch_id', branchId);
+      if (branchId) year2PaymentsQuery = todayBranchAssignmentIds?.length
+        ? year2PaymentsQuery.in('policy.assignment_group_id', todayBranchAssignmentIds)
+        : year2PaymentsQuery.eq('policy.id', '00000000-0000-0000-0000-000000000000');
 
       const [dueRes, totalDueRes, collectedRes, collectedMonthRes, year2PoliciesRes, year2PaymentsRes] = await Promise.all([
         // نفس منطق فلتر "الشهر" السريع بالضبط: status='pending' وتاريخ الاستحقاق
@@ -240,7 +250,7 @@ export async function fetchCollectionQuickStats(branchId: string | null = null, 
 
       const dueRows = (dueRes.data || []).filter((r: any) => matchesBranch(r, 'policy'));
       const totalDueRows = (totalDueRes.data || []).filter((r: any) => matchesBranch(r, 'policy'));
-      const collectedRows = (collectedRes.data || []).filter((r: any) => matchesBranch(r, 'installment'));
+      const collectedRows = (collectedRes.data || []).filter((r: any) => matchesBranch(r, 'installment', todayBranchAssignmentSet));
       const collectedMonthRows = (collectedMonthRes.data || []).filter((r: any) => matchesBranch(r, 'installment'));
 
       const dueMonthAmount = dueRows.reduce((sum, r: any) => sum + Number(r.amount), 0);

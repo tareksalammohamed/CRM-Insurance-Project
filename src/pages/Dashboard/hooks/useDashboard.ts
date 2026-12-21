@@ -121,7 +121,7 @@ export function useDashboard() {
       const monthStartStr = format(monthStart, 'yyyy-MM-dd');
 
       const { userIds, raw, team, scope, assignmentGroupIds, assignments, selected } = await read(async () => {
-        const scope = await fetchDashboardScope(user!.id, currentBranchId);
+        const scope = await fetchDashboardScope(user!.id, currentBranchId, monthStartStr);
         if (scope.status === 'error' || scope.status === 'offline-empty') throw new Error('تعذر التحقق من نطاق الفريق');
         const userIds = scope.data;
         const assignments = await fetchDashboardAssignments(user!.id, monthStartStr, currentBranchId);
@@ -132,7 +132,7 @@ export function useDashboard() {
           : undefined;
         const team = read<DashboardTeamReadResult>(() => assignmentGroupIds !== undefined
           ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr).then(users => ({ mode: 'assignment' as const, users }))
-          : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ mode: 'legacy' as const, users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
+          : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds, monthStartStr)]).then(([users, roles]) => ({ mode: 'legacy' as const, users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
         return { userIds, assignmentGroupIds, assignments, selected, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
       }, 0, () => requestId === dashboardRequestIdRef.current);
