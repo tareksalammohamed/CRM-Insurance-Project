@@ -11,11 +11,22 @@ CREATE OR REPLACE FUNCTION public.get_user_subtree_branch_aware_at_month(
   p_branch_id uuid,
   p_as_of_month date
 ) RETURNS uuid[]
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $
+DECLARE
+  v_result uuid[];
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  IF p_branch_id IS NULL THEN
+    RETURN public.get_user_subtree(p_user_id);
+  END IF;
+
   WITH RECURSIVE active_assignments AS (
     SELECT r.assignment_group_id, r.user_id, r.manager_assignment_group_id
     FROM public.user_branch_roles r
@@ -33,8 +44,12 @@ AS $$
     JOIN tree parent ON child.manager_assignment_group_id = parent.assignment_group_id
   )
   SELECT COALESCE(array_agg(DISTINCT user_id), ARRAY[p_user_id]::uuid[])
+  INTO v_result
   FROM tree;
-$$;
+
+  RETURN v_result;
+END;
+$;
 
 REVOKE ALL ON FUNCTION public.get_user_subtree_branch_aware_at_month(uuid, uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_user_subtree_branch_aware_at_month(uuid, uuid, date) TO authenticated, service_role;
