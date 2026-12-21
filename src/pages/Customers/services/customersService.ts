@@ -28,7 +28,7 @@ export async function fetchAgentsForCurrentUser(user: User, branchId: string | n
   }
 
   const result = await dalRead(
-    `customers:agentsList:${user.id}:${branchId ?? 'none'}`,
+    `customers:agentsList:v2:${user.id}:${branchId ?? 'none'}`,
     async () => {
       // نجيب المستخدم الحالي + كل من هو تحته في الهيكل الإداري (فريقه) —
       // فى نطاق الفرع الحالي المختار لو موجود
@@ -127,7 +127,7 @@ export async function fetchCustomerStats(userId: string, branchId: string | null
   const monthEnd = format(new Date(now.getFullYear(), now.getMonth() + 1, 1), 'yyyy-MM-dd');
 
   const result = await dalRead(
-    `customers:stats:v3:${monthStart}:${branchId ?? 'none'}`,
+    `customers:stats:v4:${monthStart}:${branchId ?? 'none'}`,
     async () => {
       const ownerIds = await getScopedOwnerIds(userId, branchId);
 
@@ -203,7 +203,7 @@ export async function fetchCustomersPage({
   userId,
   branchId = null,
 }: FetchCustomersParams): Promise<CustomersPageResult> {
-  const cacheKey = `customers:page:v3:${page}:${searchQuery.trim()}:${statusFilter}:${agentFilter}:${monthFilter}:${noPolicyOnly ? 'req' : ''}:${branchId ?? 'none'}`;
+  const cacheKey = `customers:page:v4:${page}:${searchQuery.trim()}:${statusFilter}:${agentFilter}:${monthFilter}:${noPolicyOnly ? 'req' : ''}:${branchId ?? 'none'}`;
 
   const result = await dalRead(
     cacheKey,
