@@ -87,7 +87,7 @@ export async function fetchYear2EligiblePolicies(
   const nowStr = format(new Date(), 'yyyy-MM-dd');
 
   const result = await dalRead(
-    `year2:eligiblePolicies:${page}:${searchQuery.trim()}:${oneYearAgoStr}:${branchId ?? 'none'}:${quickFilter ?? 'all'}:${nowStr}`,
+    `year2:eligiblePolicies:v2:${page}:${searchQuery.trim()}:${oneYearAgoStr}:${branchId ?? 'none'}:${quickFilter ?? 'all'}:${nowStr}`,
     async () => {
       // `{ count: 'exact' }` لازم يتحدد على الـselect الأساسي نفسه — استدعاء
       // select تانى على البيلدر الناتج بيقبل الأعمدة فقط وبيتجاهل خيار العدد
