@@ -40,7 +40,7 @@ export async function fetchPoliciesPage({
   monthFilter = 'all',
   branchId = null,
 }: FetchPoliciesParams): Promise<PoliciesPageResult> {
-  const cacheKey = `policies:page:${page}:${searchQuery.trim()}:${statusFilter}:${typeFilter}:${monthFilter}:${branchId ?? 'none'}`;
+  const cacheKey = `policies:page:v2:${page}:${searchQuery.trim()}:${statusFilter}:${typeFilter}:${monthFilter}:${branchId ?? 'none'}`;
 
   const result = await dalRead(
     cacheKey,
@@ -131,7 +131,7 @@ export async function fetchPolicyStats(branchId: string | null = null): Promise<
   const withBranch = (q: any) => (branchId ? q.eq('branch_id', branchId) : q);
 
   const result = await dalRead(
-    `policies:stats:${monthStart}:${branchId ?? 'none'}`,
+    `policies:stats:v2:${monthStart}:${branchId ?? 'none'}`,
     async () => {
       const [totalRes, activeRes, cancelledRes, issuedRes] = await Promise.all([
         withBranch(supabase.from('policies').select('id', { count: 'exact', head: true })),
