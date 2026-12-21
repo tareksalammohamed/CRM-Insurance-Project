@@ -152,63 +152,42 @@ export interface DashboardAssignment {
 }
 
 export async function fetchDashboardAssignments(userId: string, monthStartStr: string, branchId?: string | null): Promise<DashboardAssignment[]> {
-  const result = await freshDalRead(
-    `dashboard:assignments:${userId}:${monthStartStr}:${branchId || 'all'}`,
-    async () => {
-      let query = supabase.from('user_branch_roles')
-        .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
-        .eq('user_id', userId)
-        .lte('valid_from_month', monthStartStr)
-        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
-        .order('created_at', { ascending: true });
-      if (branchId) query = query.eq('branch_id', branchId);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as unknown as DashboardAssignment[];
-    },
-    { emptyValue: [] as DashboardAssignment[] },
-  );
-  return result.data;
+  let query = supabase.from('user_branch_roles')
+    .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
+    .eq('user_id', userId)
+    .lte('valid_from_month', monthStartStr)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
+    .order('created_at', { ascending: true });
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as unknown as DashboardAssignment[];
 }
 
 export async function fetchAssignmentSubtreeIds(assignmentGroupId: string, monthStartStr: string): Promise<string[]> {
-  const result = await freshDalRead(
-    `dashboard:assignmentSubtree:${assignmentGroupId}:${monthStartStr}`,
-    async () => {
-      const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
-        p_assignment_group_id: assignmentGroupId,
-        p_as_of_month: monthStartStr,
-      });
-      if (error) throw error;
-      return (data || []) as string[];
-    },
-    { emptyValue: [assignmentGroupId] },
-  );
-  return result.data;
+  const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
+    p_assignment_group_id: assignmentGroupId,
+    p_as_of_month: monthStartStr,
+  });
+  if (error) throw error;
+  return (data || []) as string[];
 }
 
 export async function fetchDashboardAssignmentTeam(assignmentGroupIds: string[], monthStartStr: string) {
   if (!assignmentGroupIds.length) return [];
-  const result = await freshDalRead(
-    `dashboard:assignmentTeam:${assignmentGroupIds.slice().sort().join(',')}:${monthStartStr}`,
-    async () => {
-      const data = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
-        .select('assignment_group_id, manager_assignment_group_id, role, target, user_id, valid_from_month, valid_to_month, user:user_id(id, name, is_active, deleted_at)')
-        .in('assignment_group_id', assignmentGroupIds)
-        .lte('valid_from_month', monthStartStr)
-        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
-        .order('assignment_group_id').range(from, to));
-      return (data || []).map((r: any) => ({
-        id: r.assignment_group_id,
-        name: r.user?.name || 'بدون اسم',
-        role: r.role,
-        target: Number(r.target || 0),
-        manager_id: r.manager_assignment_group_id,
-        is_active: r.user?.is_active ?? true,
-        deleted_at: r.user?.deleted_at ?? null,
-      }));
-    },
-    { emptyValue: [] as any[] },
-  );
-  return result.data;
+  const data = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+    .select('assignment_group_id, manager_assignment_group_id, role, target, user_id, valid_from_month, valid_to_month, user:user_id(id, name, is_active, deleted_at)', { count: 'exact' })
+    .in('assignment_group_id', assignmentGroupIds)
+    .lte('valid_from_month', monthStartStr)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStartStr}`)
+    .order('assignment_group_id').range(from, to));
+  return (data || []).map((r: any) => ({
+    id: r.assignment_group_id,
+    name: r.user?.name || 'بدون اسم',
+    role: r.role,
+    target: Number(r.target || 0),
+    manager_id: r.manager_assignment_group_id,
+    is_active: r.user?.is_active ?? true,
+    deleted_at: r.user?.deleted_at ?? null,
+  }));
 }

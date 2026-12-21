@@ -350,55 +350,35 @@ export interface ReportAssignment {
 }
 
 export async function fetchReportAssignments(userId: string, monthStart: string, branchId?: string | null): Promise<ReportAssignment[]> {
-  const result = await dalRead(
-    `reports:assignments:${userId}:${monthStart}:${branchId || 'all'}`,
-    async () => {
-      let query = supabase.from('user_branch_roles')
-        .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
-        .eq('user_id', userId)
-        .lte('valid_from_month', monthStart)
-        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
-        .order('created_at', { ascending: true });
-      if (branchId) query = query.eq('branch_id', branchId);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as unknown as ReportAssignment[];
-    },
-    { emptyValue: [] as ReportAssignment[] },
-  );
-  return result.data;
+  let query = supabase.from('user_branch_roles')
+    .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
+    .eq('user_id', userId)
+    .lte('valid_from_month', monthStart)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
+    .order('created_at', { ascending: true });
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []) as unknown as ReportAssignment[];
 }
 
 export async function fetchReportAssignmentSubtree(assignmentGroupId: string, monthStart: string): Promise<string[]> {
-  const result = await dalRead(
-    `reports:assignmentSubtree:${assignmentGroupId}:${monthStart}`,
-    async () => {
-      const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
-        p_assignment_group_id: assignmentGroupId,
-        p_as_of_month: monthStart,
-      });
-      if (error) throw error;
-      return (data || []) as string[];
-    },
-    { emptyValue: [assignmentGroupId] },
-  );
-  return result.data;
+  const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
+    p_assignment_group_id: assignmentGroupId,
+    p_as_of_month: monthStart,
+  });
+  if (error) throw error;
+  return (data || []) as string[];
 }
 
 export async function fetchUsersForAssignmentGroups(assignmentGroupIds: string[], monthStart: string): Promise<string[]> {
   if (!assignmentGroupIds.length) return [];
-  const result = await dalRead(
-    `reports:assignmentUsers:${assignmentGroupIds.slice().sort().join(',')}:${monthStart}`,
-    async () => {
-      const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
-        .select('user_id', { count: 'exact' })
-        .in('assignment_group_id', assignmentGroupIds)
-        .lte('valid_from_month', monthStart)
-        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
-        .order('user_id').range(from, to));
-      return Array.from(new Set((rows || []).map((r: any) => r.user_id)));
-    },
-    { emptyValue: [] as string[] },
-  );
-  return result.data;
+  const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+    .select('user_id', { count: 'exact' })
+    .in('assignment_group_id', assignmentGroupIds)
+    .lte('valid_from_month', monthStart)
+    .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
+    .order('user_id').range(from, to));
+  return Array.from(new Set((rows || []).map((r: any) => r.user_id)));
 }
+

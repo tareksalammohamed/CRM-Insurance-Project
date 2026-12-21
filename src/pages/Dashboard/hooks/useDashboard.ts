@@ -120,7 +120,7 @@ export function useDashboard() {
         const assignmentGroupIds = assignments.length
           ? (await Promise.all(selected.map((a: any) => fetchAssignmentSubtreeIds(a.assignment_group_id, monthStartStr)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
-        const team = read(() => assignmentGroupIds?.length
+        const team = read(() => assignmentGroupIds !== undefined
           ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr)
           : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
