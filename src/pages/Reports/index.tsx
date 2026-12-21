@@ -36,7 +36,7 @@ import {
   type CustomerRequestFilter,
   fetchAllInstallmentsWithPolicy, fetchAgentsForReport, fetchSimplePaymentsInRange,
   fetchUsersByRole, fetchLeadersPerformance, fetchInstallmentsDueInRange, fetchUsersInSubtree,
-  fetchSupervisoryPerformanceUsers,
+  fetchSupervisoryPerformanceUsers, fetchReportAssignments, fetchReportAssignmentSubtree, fetchUsersForAssignmentGroups,
 } from './services/reportsService';
 import {
   fetchActivityTargets, fetchDailyStatsForUsers,
@@ -92,12 +92,14 @@ export function Reports() {
   // لو اتحدد مستخدم، التقرير بيتحسب على أساس هو وكل اللي تحته فى الهيكل
   // الوظيفي فقط (حسب get_user_subtree)، بدل نطاقي أنا
   const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [reportAssignments, setReportAssignments] = useState<any[]>([]);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState('all');
   const [selectableUsers, setSelectableUsers] = useState<{ id: string; name: string; role: string }[]>([]);
   // الأهداف اليومية المستخدمة لحساب "التقييم الشامل" (درجة النشاط) — تُحمّل
   // مرة واحدة، وتُستخدم فى تبويبات أداء الوكلاء/رؤساء المجموعات/المراقبين
   const [targetsError, setTargetsError] = useState<string | null>(null);
   const [activityTargets, setActivityTargets] = useState<(ActivityTargets & { id: string | null }) | null>(null);
-  const contextKey = JSON.stringify([user?.id, currentBranchId, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, customerRequestFilter, activityTargets]);
+  const contextKey = JSON.stringify([user?.id, currentBranchId, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, customerRequestFilter, activityTargets]);
   const requiresActivity = ['agents', 'group_leaders', 'supervisors', 'supervisory_performance'].includes(reportType);
   // Never show a previous result under newly selected report filters.
   const isInitialLoading = loading && data === null;
@@ -117,12 +119,15 @@ export function Reports() {
       loadReportRef.current();
     }
     return () => reportGuard.invalidate();
-  }, [reportGuard, user, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, currentBranchId, activityTargets, customerRequestFilter, operationalMonth.ready]);
+  }, [reportGuard, user, reportType, dateRange, selectedMonth, selectedQuarter, quarterYear, selectedYear, selectedUserId, selectedAssignmentId, currentBranchId, activityTargets, customerRequestFilter, operationalMonth.ready]);
 
   useReconnectRefetch(() => { if (user) loadReport(); });
 
   useEffect(() => {
     let current = true;
+    const monthStart = format(startOfMonth(operationalMonth.selectedMonth), 'yyyy-MM-dd');
+    setReportAssignments([]);
+    if (user) void fetchReportAssignments(user.id, monthStart, currentBranchId).then(rows => { if (current) setReportAssignments(rows); }).catch(error => console.error('Error loading report assignments:', error));
     setSelectableUsers([]);
     if (user) void (async () => {
       try {
@@ -132,7 +137,7 @@ export function Reports() {
       } catch (error) { console.error('Error loading report users:', error); }
     })();
     return () => { current = false; };
-  }, [user, currentBranchId]);
+  }, [user, currentBranchId, operationalMonth.selectedMonth]);
 
   useEffect(() => {
     let current = true;
@@ -184,42 +189,47 @@ export function Reports() {
       } else {
 
         const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId);
+        const selectedAssignments = selectedAssignmentId === 'all' ? reportAssignments : reportAssignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
+        const assignmentGroupIds = reportAssignments.length
+          ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
+          : undefined;
+        const assignmentUserIds = assignmentGroupIds?.length ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')) : baseUserIds;
         // لو محدد مستخدم معين فى الفلتر: النطاق يبقى هو وكل اللي تحته بس
         // (مقصور دايماً على نطاق المستخدم الحالي الأصلي كحماية إضافية)
-        const userIds = selectedUserId
+        const userIds = (selectedUserId
           ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId)).filter((id) => baseUserIds.includes(id))
-          : baseUserIds;
+          : assignmentUserIds).filter((id) => assignmentUserIds.includes(id));
 
         switch (reportType) {
           case 'customers':
-            result = await loadCustomersReport(userIds, start, end, customerRequestFilter);
+            result = await loadCustomersReport(userIds, start, end, customerRequestFilter, assignmentGroupIds);
             break;
           case 'policies':
-            result = await loadPoliciesReport(userIds);
+            result = await loadPoliciesReport(userIds, assignmentGroupIds);
             break;
           case 'production':
-            result = await loadProductionReport(userIds, start, end);
+            result = await loadProductionReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'collection':
-            result = await loadCollectionReport(userIds, start, end);
+            result = await loadCollectionReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'production_collection':
-            result = await loadProductionAndCollectionReport(userIds, start, end);
+            result = await loadProductionAndCollectionReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'overdue':
-            result = await loadOverdueReport(userIds);
+            result = await loadOverdueReport(userIds, assignmentGroupIds);
             break;
           case 'agents':
-            result = await loadAgentsReport(userIds, start, end);
+            result = await loadAgentsReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'group_leaders':
-            result = await loadGroupLeadersReport(userIds, start, end);
+            result = await loadGroupLeadersReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'supervisors':
-            result = await loadSupervisorsReport(userIds, start, end);
+            result = await loadSupervisorsReport(userIds, start, end, assignmentGroupIds);
             break;
           case 'supervisory_performance':
-            result = await loadSupervisoryPerformanceReport(userIds, start, end);
+            result = await loadSupervisoryPerformanceReport(userIds, start, end, assignmentGroupIds);
             break;
         }
       }
@@ -239,37 +249,38 @@ export function Reports() {
     start: Date,
     end: Date,
     filter: CustomerRequestFilter,
+    assignmentGroupIds?: string[],
   ) => {
-    const customers = await fetchCustomerRequestsReport(userIds, start, end, filter);
+    const customers = await fetchCustomerRequestsReport(userIds, start, end, filter, assignmentGroupIds);
     const { data: reportData, chartData: chart } = computeCustomersReport(customers);
     return { data: reportData, chartData: chart };
   };
 
-  const loadPoliciesReport = async (userIds: string[]) => {
-    const policies = await fetchPoliciesForOwners(userIds);
+  const loadPoliciesReport = async (userIds: string[], assignmentGroupIds?: string[]) => {
+    const policies = await fetchPoliciesForOwners(userIds, assignmentGroupIds);
     const { data: reportData, chartData: chart } = computePoliciesReport(policies);
     return { data: reportData, chartData: chart };
   };
 
-  const loadProductionReport = async (userIds: string[], start: Date, end: Date) => {
-    const payments = await fetchPaymentsInRange(start, end);
+  const loadProductionReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
+    const payments = await fetchPaymentsInRange(start, end, assignmentGroupIds);
     const { data: reportData, chartData: chart } = computeProductionReport(payments, userIds);
     return { data: reportData, chartData: chart };
   };
 
-  const loadCollectionReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadCollectionReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const [payments, installmentsDue] = await Promise.all([
-      fetchPaymentsInRange(start, end),
-      fetchInstallmentsDueInRange(userIds, start, end),
+      fetchPaymentsInRange(start, end, assignmentGroupIds),
+      fetchInstallmentsDueInRange(userIds, start, end, false, assignmentGroupIds),
     ]);
     const { data: reportData, chartData: chart } = computeCollectionReport(payments, installmentsDue, userIds);
     return { data: reportData, chartData: chart };
   };
 
-  const loadProductionAndCollectionReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadProductionAndCollectionReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const [payments, installmentsDue] = await Promise.all([
-      fetchPaymentsInRange(start, end),
-      fetchInstallmentsDueInRange(userIds, start, end, true),
+      fetchPaymentsInRange(start, end, assignmentGroupIds),
+      fetchInstallmentsDueInRange(userIds, start, end, true, assignmentGroupIds),
     ]);
     // includeFirstInstallments=true: مستحق ومسدد واحد مجمّع (إنتاج جديد +
     // تحصيل دوري معاً) بدل تقسيمهما لبندين منفصلين
@@ -277,18 +288,18 @@ export function Reports() {
     return { data: reportData, chartData: chart };
   };
 
-  const loadOverdueReport = async (userIds: string[]) => {
-    const installments = await fetchAllInstallmentsWithPolicy();
+  const loadOverdueReport = async (userIds: string[], assignmentGroupIds?: string[]) => {
+    const installments = await fetchAllInstallmentsWithPolicy(assignmentGroupIds);
     const { data: reportData, chartData: chart } = computeOverdueReport(installments, userIds);
     return { data: reportData, chartData: chart };
   };
 
-  const loadAgentsReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadAgentsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     // الثلاثة مستقلون (لا يعتمد أي منهم على نتيجة الآخر) — تنفيذهم بالتوازي
     // بدل التسلسل يقلّل زمن التحميل دون أي تغيير فى النتيجة
     const [agents, payments, dailyStats] = await Promise.all([
       fetchAgentsForReport(userIds),
-      fetchSimplePaymentsInRange(start, end),
+      fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
     const dailyStatsByAgent = new Map<string, typeof dailyStats>();
@@ -302,7 +313,7 @@ export function Reports() {
     return { data: reportData, chartData: chart };
   };
 
-  const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const leaders = await fetchUsersByRole(userIds, ['group_leader']);
     const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined);
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
@@ -319,17 +330,17 @@ export function Reports() {
     return { data: reportData, chartData: chart };
   };
 
-  const loadSupervisoryPerformanceReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadSupervisoryPerformanceReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const [users, payments, dailyStats] = await Promise.all([
       fetchSupervisoryPerformanceUsers(userIds, currentBranchId),
-      fetchSimplePaymentsInRange(start, end),
+      fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
     const result = computeSupervisoryPerformanceReport(users, payments, dailyStats, activityTargets ?? undefined);
     return { data: result.data, chartData: result.chartData };
   };
 
-  const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date) => {
+  const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor']);
     const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined);
     const { details } = computeTeamPerformanceReport(performance, 'المراقب');
@@ -450,6 +461,15 @@ export function Reports() {
         )}
       </div>
 
+      {reportAssignments.length > 1 && (
+        <div className="card p-3 mb-4">
+          <label htmlFor="report-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label>
+          <select id="report-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}>
+            <option value="all">كل الإدارات</option>
+            {reportAssignments.map((assignment: any) => <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || assignment.role} — {assignment.branch?.name || 'بدون فرع'}</option>)}
+          </select>
+        </div>
+      )}
       <div className="card print:hidden border-primary-100/50 bg-gradient-to-br from-white to-primary-50/30 space-y-4">
         <ReportButtonGroup
           title="التقارير"

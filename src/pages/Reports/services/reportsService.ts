@@ -45,13 +45,14 @@ export async function fetchCustomerRequestsReport(
   start: Date,
   end: Date,
   filter: CustomerRequestFilter = 'all',
+  assignmentGroupIds?: string[],
 ) {
   const result = await dalRead(
-    `reports:customerRequests:v3:${userIds.slice().sort().join(',')}:${start.toISOString()}:${end.toISOString()}:${filter}`,
+    `reports:customerRequests:v4:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${start.toISOString()}:${end.toISOString()}:${filter}`,
     async () => {
       return fetchAllRows((from, to) => supabase.from('customers')
-        .select('id, name, created_at, request_manually_expired, insurance_amount, owner:owner_id(id, name), policies(id, policy_number, premium_amount, sum_assured, status, created_at)', { count: 'exact' })
-        .in('owner_id', userIds).gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+        .select('id, name, created_at, request_manually_expired, insurance_amount, assignment_group_id, owner:owner_id(id, name), policies(id, policy_number, premium_amount, sum_assured, status, created_at)', { count: 'exact' })
+        .in(assignmentGroupIds?.length ? 'assignment_group_id' : 'owner_id', assignmentGroupIds?.length ? assignmentGroupIds : userIds).gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
         .order('created_at', { ascending: false }).order('id').range(from, to));
     },
     { emptyValue: [] as any[] },
@@ -60,14 +61,14 @@ export async function fetchCustomerRequestsReport(
   return result.data.filter(customer => filter === 'all' || customerRequestStatus(customer, now) === filter);
 }
 
-export async function fetchPoliciesForOwners(userIds: string[]) {
+export async function fetchPoliciesForOwners(userIds: string[], assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:policiesForOwners:${userIds.slice().sort().join(',')}`,
+    `reports:policiesForOwners:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('policies')
-        .select('id, policy_number, status, policy_type, start_date, customer:customer_id(name), owner:owner_id(name)', { count: 'exact' })
-        .in('owner_id', userIds)
+        .select('id, policy_number, status, policy_type, start_date, assignment_group_id, customer:customer_id(name), owner:owner_id(name)', { count: 'exact' })
+        .in(assignmentGroupIds?.length ? 'assignment_group_id' : 'owner_id', assignmentGroupIds?.length ? assignmentGroupIds : userIds)
         .order('start_date', { ascending: false }).order('id').range(from, to));
       return data || [];
     },
@@ -76,33 +77,33 @@ export async function fetchPoliciesForOwners(userIds: string[]) {
   return result.data;
 }
 
-export async function fetchPaymentsInRange(start: Date, end: Date) {
+export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:paymentsInRange:closing-v1:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:paymentsInRange:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || 'all'}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('closing_payments')
         .select(
-          'amount, payment_month:accounting_month, installment:installment_id(is_first, policy:policy_id(owner_id, policy_number, customer:customer_id(name), owner:owner_id(name)))'
+          'amount, payment_month:accounting_month, installment:installment_id(is_first, policy:policy_id(owner_id, assignment_group_id, policy_number, customer:customer_id(name), owner:owner_id(name)))'
         , { count: 'exact' })
         .gte('accounting_month', format(start, 'yyyy-MM-dd'))
         .lte('accounting_month', format(end, 'yyyy-MM-dd'))
         .eq('is_cancelled', false).order('id').range(from, to));
-      return data || [];
+      return assignmentGroupIds?.length ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
     },
     { emptyValue: [] as any[] },
   );
   return result.data;
 }
 
-export async function fetchAllInstallmentsWithPolicy() {
+export async function fetchAllInstallmentsWithPolicy(assignmentGroupIds?: string[]) {
   const result = await dalRead(
     `reports:allInstallmentsWithPolicy`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('installments')
-        .select('id, amount, due_date, status, policy:policy_id(owner_id, policy_number, customer:customer_id(name))', { count: 'exact' }).order('id').range(from, to));
-      return data || [];
+        .select('id, amount, due_date, status, policy:policy_id(owner_id, assignment_group_id, policy_number, customer:customer_id(name))', { count: 'exact' }).order('id').range(from, to));
+      return assignmentGroupIds?.length ? (data || []).filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)) : data || [];
     },
     { emptyValue: [] as any[] },
   );
@@ -115,18 +116,18 @@ export async function fetchAllInstallmentsWithPolicy() {
 // طبيعياً لأنه لسه معندهاش مدفوعات فى جدول payments).
 // includeFirst=false (افتراضي، تحصيل الأقساط الدورية فقط): يستبعد أول قسط
 // (إنتاج جديد). includeFirst=true (الإجمالي غير المتفصل): يشمل الكل
-export async function fetchInstallmentsDueInRange(userIds: string[], start: Date, end: Date, includeFirst = false) {
+export async function fetchInstallmentsDueInRange(userIds: string[], start: Date, end: Date, includeFirst = false, assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:installmentsDueInRange:${includeFirst ? 'all' : 'recurring'}:${userIds.slice().sort().join(',')}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:installmentsDueInRange:${includeFirst ? 'all' : 'recurring'}:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('installments')
         .select(
-          'id, amount, due_date, is_first, status, policy:policy_id(owner_id, policy_number, customer:customer_id(name), owner:owner_id(name))'
+          'id, amount, due_date, is_first, status, policy:policy_id(owner_id, assignment_group_id, policy_number, customer:customer_id(name), owner:owner_id(name))'
         , { count: 'exact' })
         .gte('due_date', format(start, 'yyyy-MM-dd'))
         .lte('due_date', format(end, 'yyyy-MM-dd')).order('id').range(from, to));
-      return (data || []).filter((i: any) => userIds.includes(i.policy?.owner_id) && (includeFirst || !i.is_first));
+      return (data || []).filter((i: any) => (assignmentGroupIds?.length ? assignmentGroupIds.includes(i.policy?.assignment_group_id) : userIds.includes(i.policy?.owner_id)) && (includeFirst || !i.is_first));
     },
     { emptyValue: [] as any[] },
   );
@@ -151,17 +152,17 @@ export async function fetchAgentsForReport(userIds: string[]) {
   return result.data;
 }
 
-export async function fetchSimplePaymentsInRange(start: Date, end: Date) {
+export async function fetchSimplePaymentsInRange(start: Date, end: Date, assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:simplePaymentsInRange:closing-v1:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
+    `reports:simplePaymentsInRange:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || 'all'}:${format(start, 'yyyy-MM-dd')}:${format(end, 'yyyy-MM-dd')}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('closing_payments')
-        .select('amount, installment:installment_id(policy:policy_id(owner_id))', { count: 'exact' })
+        .select('amount, installment:installment_id(policy:policy_id(owner_id, assignment_group_id))', { count: 'exact' })
         .gte('accounting_month', format(start, 'yyyy-MM-dd'))
         .lte('accounting_month', format(end, 'yyyy-MM-dd'))
         .eq('is_cancelled', false).order('id').range(from, to));
-      return data || [];
+      return assignmentGroupIds?.length ? (data || []).filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)) : data || [];
     },
     { emptyValue: [] as any[] },
   );
@@ -291,4 +292,68 @@ export async function fetchLeadersPerformance(
   }
 
   return performance;
+}
+
+
+export interface ReportAssignment {
+  assignment_group_id: string;
+  assignment_name: string | null;
+  role: string;
+  target: number;
+  branch_id: string;
+  branch?: { name: string } | null;
+}
+
+export async function fetchReportAssignments(userId: string, monthStart: string, branchId?: string | null): Promise<ReportAssignment[]> {
+  const result = await dalRead(
+    `reports:assignments:${userId}:${monthStart}:${branchId || 'all'}`,
+    async () => {
+      let query = supabase.from('user_branch_roles')
+        .select('assignment_group_id, assignment_name, role, target, branch_id, branch:branch_id(name)')
+        .eq('user_id', userId)
+        .lte('valid_from_month', monthStart)
+        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
+        .order('created_at', { ascending: true });
+      if (branchId) query = query.eq('branch_id', branchId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data || []) as unknown as ReportAssignment[];
+    },
+    { emptyValue: [] as ReportAssignment[] },
+  );
+  return result.data;
+}
+
+export async function fetchReportAssignmentSubtree(assignmentGroupId: string, monthStart: string): Promise<string[]> {
+  const result = await dalRead(
+    `reports:assignmentSubtree:${assignmentGroupId}:${monthStart}`,
+    async () => {
+      const { data, error } = await supabase.rpc('get_assignment_group_subtree', {
+        p_assignment_group_id: assignmentGroupId,
+        p_as_of_month: monthStart,
+      });
+      if (error) throw error;
+      return (data || []) as string[];
+    },
+    { emptyValue: [assignmentGroupId] },
+  );
+  return result.data;
+}
+
+export async function fetchUsersForAssignmentGroups(assignmentGroupIds: string[], monthStart: string): Promise<string[]> {
+  if (!assignmentGroupIds.length) return [];
+  const result = await dalRead(
+    `reports:assignmentUsers:${assignmentGroupIds.slice().sort().join(',')}:${monthStart}`,
+    async () => {
+      const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+        .select('user_id', { count: 'exact' })
+        .in('assignment_group_id', assignmentGroupIds)
+        .lte('valid_from_month', monthStart)
+        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`)
+        .order('user_id').range(from, to));
+      return Array.from(new Set((rows || []).map((r: any) => r.user_id)));
+    },
+    { emptyValue: [] as string[] },
+  );
+  return result.data;
 }
