@@ -177,13 +177,19 @@ export async function deleteUserBranchRole(_id: string): Promise<void> {
 }
 
 
-/** ينقل التكليف الإداري مع الاحتفاظ بنفس assignment_group_id وسجل الفترات السابقة. */
-export async function transferUserBranchRole(input: { assignmentGroupId: string; newManagerId: string; newManagerAssignmentGroupId: string; role: UserRole; effectiveMonth: string }): Promise<void> {
-  const { error } = await supabase.rpc('transfer_user_assignment_to_group', {
+/** ينقل التكليف وكل شجرته الإدارية إلى فرع جديد مع حفظ نسخ الفترات السابقة. */
+export async function transferAssignmentSubtreeToBranch(input: {
+  assignmentGroupId: string;
+  newBranchId: string;
+  newManagerId: string | null;
+  newManagerAssignmentGroupId: string | null;
+  effectiveMonth: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('transfer_assignment_subtree_to_branch', {
     p_assignment_group_id: input.assignmentGroupId,
+    p_new_branch_id: input.newBranchId,
     p_new_manager_id: input.newManagerId,
     p_new_manager_assignment_group_id: input.newManagerAssignmentGroupId,
-    p_new_role: input.role,
     p_effective_month: input.effectiveMonth,
   });
   if (error) throw error;
