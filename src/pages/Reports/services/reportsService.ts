@@ -48,7 +48,7 @@ export async function fetchCustomerRequestsReport(
   assignmentGroupIds?: string[],
 ) {
   const result = await dalRead(
-    `reports:customerRequests:v4:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${start.toISOString()}:${end.toISOString()}:${filter}`,
+    `reports:customerRequests:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${start.toISOString()}:${end.toISOString()}:${filter}`,
     async () => {
       return fetchAllRows((from, to) => supabase.from('customers')
         .select('id, name, created_at, request_manually_expired, insurance_amount, assignment_group_id, owner:owner_id(id, name), policies(id, policy_number, premium_amount, sum_assured, status, created_at)', { count: 'exact' })
@@ -98,7 +98,7 @@ export async function fetchPaymentsInRange(start: Date, end: Date, assignmentGro
 
 export async function fetchAllInstallmentsWithPolicy(assignmentGroupIds?: string[]) {
   const result = await dalRead(
-    `reports:allInstallmentsWithPolicy`,
+    `reports:allInstallmentsWithPolicy:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : 'all'}`,
     async () => {
       const data = await fetchAllRows((from, to) => supabase
         .from('installments')

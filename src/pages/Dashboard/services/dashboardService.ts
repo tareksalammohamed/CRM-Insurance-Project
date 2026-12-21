@@ -46,7 +46,7 @@ const EMPTY_DASHBOARD_RAW: DashboardRawData = {
 
 export async function fetchDashboardRawData(userIds: string[], monthStartStr: string, assignmentGroupIds?: string[]): Promise<DashboardRawData> {
   const result = await dalRead<DashboardRawData>(
-    `dashboard:raw:closing-v2:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${monthStartStr}`,
+    `dashboard:raw:closing-v2:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${monthStartStr}`,
     async () => {
       const [customersRes, policiesRes, installmentsRes, paymentsRes] = await Promise.all([
         (assignmentGroupIds !== undefined ? supabase.from('customers').select('id', { count: 'exact', head: true }).in('assignment_group_id', assignmentGroupIds) : supabase.from('customers').select('id', { count: 'exact', head: true }).in('owner_id', userIds)),

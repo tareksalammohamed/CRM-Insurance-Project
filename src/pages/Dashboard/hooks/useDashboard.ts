@@ -127,12 +127,11 @@ export function useDashboard() {
         return { userIds, assignmentGroupIds, assignments, selected, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
       }, 0, () => requestId === dashboardRequestIdRef.current);
       const { customersRes, policiesRes, installmentsRes, paymentsRes } = raw;
-      setAssignments(assignments);
-      if (selectedAssignmentId !== 'all' && !assignments.some((a: any) => a.assignment_group_id === selectedAssignmentId)) setSelectedAssignmentId('all');
-
       // لو بدأ طلب أحدث (تغيير حساب/فرع/شهر)، تجاهل نتيجة الطلب القديم
       // بالكامل حتى لا يظهر إجمالي مستخدم آخر في الصفحة الحالية.
       if (requestId !== dashboardRequestIdRef.current) return;
+      setAssignments(assignments);
+      if (selectedAssignmentId !== 'all' && !assignments.some((a: any) => a.assignment_group_id === selectedAssignmentId)) setSelectedAssignmentId('all');
 
       if (raw.readStatus === 'error' || raw.readStatus === 'offline-empty') throw new Error('ملخص غير متاح');
       const degraded = scope.status !== 'online' || (!!raw.readStatus && raw.readStatus !== 'online');
