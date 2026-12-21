@@ -6,7 +6,7 @@ import { useNotify } from '../../lib/notify';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useReconnectRefetch } from '../../hooks/useReconnectRefetch';
-import { User, UserRole, ROLE_LABELS, canManageUsers, canResetOtherUserPassword } from '../../lib/supabase';
+import { User, UserRole, ROLE_LABELS, getRoleLevel, canManageUsers, canResetOtherUserPassword } from '../../lib/supabase';
 import { Plus, Shield } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -80,7 +80,7 @@ export function Users() {
 
   // ── forms ──────────────────────────────────────────────
   const {
-    register, handleSubmit, reset,
+    register, handleSubmit, reset, setValue,
     watch,
     formState: { errors },
   } = useForm<UserFormData>({ resolver: zodResolver(userSchema) });
@@ -168,7 +168,7 @@ export function Users() {
   const openCreateModal = useCallback(() => {
     if (!canManage) return;
     setEditingUser(null);
-    reset({ name: '', email: '', phone: '', role: allowedRoles[0] ?? 'agent', manager_id: null, target: 0, branch_id: null });
+    reset({ name: '', email: '', phone: '', role: allowedRoles[0] ?? 'agent', manager_id: null, target: 0, branch_id: null, manager_assignment_group_id: null });
     setShowModal(true);
   }, [canManage, reset, allowedRoles]);
 
@@ -196,9 +196,17 @@ export function Users() {
   // ── submit: create / edit user ─────────────────────────
   const onSubmit = async (data: UserFormData) => {
     if (!user || !canManage) return;
-    if (!editingUser && managerHasMultipleBranches && !data.branch_id) {
-      notify.error('المدير المختار له أكثر من فرع، يجب اختيار الفرع أولاً');
+    if (!editingUser && managerAssignments.length > 1 && !data.manager_assignment_group_id) {
+      notify.error('اختر التكليف الإداري الذي سيتبعه المستخدم الجديد');
       return;
+    }
+    if (!editingUser && data.manager_assignment_group_id) {
+      const selectedAssignment = managerAssignments.find((row) => row.assignment_group_id === data.manager_assignment_group_id);
+      if (!selectedAssignment) {
+        notify.error('التكليف الإداري المختار غير صالح، أعد اختيار المدير المباشر');
+        return;
+      }
+      data.branch_id = selectedAssignment.branch_id;
     }
     setSaving(true);
 
@@ -285,27 +293,38 @@ export function Users() {
   const selectedRole = watch('role') as UserRole | undefined;
   const allowedManagers = getAllowedManagers(allUsers, selectedRole, editingUser?.id);
 
-  // ── فرع المستخدم الجديد (مشكلة 3): لو المدير المختار له أكثر من فرع،
-  // الترigger فى قاعدة البيانات (056) مش هيقدر يحدده تلقائيًا، فلازم نعرض
-  // اختيار صريح هنا ونبعته مع باقي بيانات الإنشاء. بيظهر فقط وقت إنشاء
-  // مستخدم جديد (مش وقت التعديل — الفرع بيتغير من UserBranchRolesSection).
+  // اختيار تكليف المدير المباشر بدقة: قد يكون له أكثر من تكليف في الفرع نفسه.
   const selectedManagerId = watch('manager_id') as string | null | undefined;
   const [managerBranches, setManagerBranches] = useState<UserBranchRoleRow[]>([]);
+  const managerAssignments = managerBranches.filter((row) => {
+    const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
+    return row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth) && !!selectedRole && getRoleLevel(row.role) < getRoleLevel(selectedRole);
+  });
 
   useEffect(() => {
+    setValue('manager_assignment_group_id', null);
+    setValue('branch_id', null);
     if (editingUser || !selectedManagerId) {
       setManagerBranches([]);
       return;
     }
     let cancelled = false;
     fetchUserBranchRolesForUser(selectedManagerId).then((rows) => {
-      if (!cancelled) setManagerBranches(rows);
+      if (!cancelled) {
+        const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
+        const activeAssignments = rows.filter((row) => row.valid_from_month <= currentMonth && (!row.valid_to_month || row.valid_to_month > currentMonth) && !!selectedRole && getRoleLevel(row.role) < getRoleLevel(selectedRole));
+        setManagerBranches(activeAssignments);
+        if (activeAssignments.length === 1) {
+          setValue('manager_assignment_group_id', activeAssignments[0].assignment_group_id);
+          setValue('branch_id', activeAssignments[0].branch_id);
+        }
+      }
+    }).catch((error) => {
+      console.error('Error loading manager assignments:', error);
+      if (!cancelled) setManagerBranches([]);
     });
     return () => { cancelled = true; };
-  }, [editingUser, selectedManagerId]);
-
-  const uniqueManagerBranches = Array.from(new Map(managerBranches.map((row) => [row.branch_id, row])).values());
-  const managerHasMultipleBranches = uniqueManagerBranches.length > 1;
+  }, [editingUser, selectedManagerId, selectedRole, setValue]);
 
   // ── guard ──────────────────────────────────────────────
   if (!canManage) {
@@ -408,7 +427,8 @@ export function Users() {
           selectedRole={selectedRole}
           allowedManagers={allowedManagers}
           allowedRoles={allowedRoles}
-          managerBranches={managerHasMultipleBranches ? uniqueManagerBranches : []}
+          managerBranches={[]}
+          managerAssignments={managerAssignments}
           onSubmit={onSubmit}
           onClose={closeModal}
         />

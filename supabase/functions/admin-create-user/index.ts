@@ -237,7 +237,7 @@ Deno.serve(async (req: Request) => {
 
     stage = "parse_request";
     const body = await req.json();
-    const { email, name, role, phone, manager_id, target, branch_id } = body;
+    const { email, name, role, phone, manager_id, target, branch_id, manager_assignment_group_id } = body;
 
     if (!email || !name || !role) {
       return new Response(
@@ -322,42 +322,70 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 4) الفرع الافتراضي (مشكلة 3): لو المدير له فرع واحد بس، الـ trigger
-    //    فى قاعدة البيانات (056) بيحدده تلقائيًا فمفيش داعي نبعت branch_id.
-    //    لو المدير له أكتر من فرع، لازم الفرونت يبعت branch_id صراحة، ولازم
-    //    يكون فعلاً واحد من فروع هذا المدير بالتحديد.
-    if (managerRequired && manager_id) {
-      stage = "validate_manager_branches";
-      const { data: managerBranches, error: managerBranchesError } = await adminClient
-        .from("user_branch_roles")
-        .select("branch_id")
-        .eq("user_id", manager_id);
+    // 4) تحديد تكليف المدير المباشر بدقة (وليس الفرع فقط).
+    let resolvedBranchId: string | null = branch_id || null;
+    let resolvedManagerAssignmentGroupId: string | null = manager_assignment_group_id || null;
 
-      if (managerBranchesError) {
+    if (managerRequired && manager_id) {
+      stage = "validate_manager_assignment";
+      const currentMonth = new Date();
+      const monthStart = new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth(), 1)).toISOString().slice(0, 10);
+
+      let assignmentQuery = adminClient
+        .from("user_branch_roles")
+        .select("assignment_group_id, branch_id, role, valid_from_month, valid_to_month, assignment_name")
+        .eq("user_id", manager_id)
+        .lte("valid_from_month", monthStart)
+        .or(`valid_to_month.is.null,valid_to_month.gt.${monthStart}`);
+
+      if (resolvedManagerAssignmentGroupId) {
+        assignmentQuery = assignmentQuery.eq("assignment_group_id", resolvedManagerAssignmentGroupId);
+      }
+
+      const { data: managerAssignments, error: assignmentError } = await assignmentQuery;
+      if (assignmentError) {
         return new Response(
-          JSON.stringify({ error: "تعذر التحقق من فروع المدير المباشر" }),
+          JSON.stringify({ error: "تعذر التحقق من التكليف الإداري للمدير المباشر" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const managerBranchIds = (managerBranches || []).map((r) => r.branch_id);
+      const eligibleAssignments = (managerAssignments || []).filter((assignment) =>
+        assignment.role in ROLE_LEVEL && ROLE_LEVEL[assignment.role as UserRole] < ROLE_LEVEL[newRole]
+      );
 
-      if (managerBranchIds.length > 1) {
-        if (!branch_id) {
-          return new Response(
-            JSON.stringify({ error: "المدير المباشر له أكثر من فرع؛ يجب تحديد الفرع للمستخدم الجديد" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        if (!managerBranchIds.includes(branch_id)) {
-          return new Response(
-            JSON.stringify({ error: "الفرع المختار ليس أحد فروع المدير المباشر" }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
+      if (eligibleAssignments.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "لا يوجد تكليف حالي صالح للمدير المباشر في هذا الفرع أو أن درجته الوظيفية غير مناسبة" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-    }
 
+      if (eligibleAssignments.length > 1 && !resolvedManagerAssignmentGroupId) {
+        return new Response(
+          JSON.stringify({ error: "المدير المباشر له أكثر من تكليف حالي؛ يجب تحديد التكليف الإداري المقصود" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (eligibleAssignments.length !== 1) {
+        return new Response(
+          JSON.stringify({ error: "التكليف الإداري المختار غير محدد بشكل فريد" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const selectedAssignment = eligibleAssignments[0];
+      if (resolvedBranchId && resolvedBranchId !== selectedAssignment.branch_id) {
+        return new Response(
+          JSON.stringify({ error: "الفرع لا يتطابق مع التكليف الإداري المختار" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      resolvedBranchId = selectedAssignment.branch_id;
+      resolvedManagerAssignmentGroupId = selectedAssignment.assignment_group_id;
+    }
     stage = "generate_password";
     const initialPassword = generateInitialPassword();
 
@@ -372,7 +400,8 @@ Deno.serve(async (req: Request) => {
         phone: phone || null,
         manager_id: manager_id || null,
         target: target ?? 0,
-        branch_id: branch_id || null,
+        branch_id: resolvedBranchId,
+        manager_assignment_group_id: resolvedManagerAssignmentGroupId,
       },
     });
 
