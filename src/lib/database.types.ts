@@ -2615,6 +2615,10 @@ export type Database = {
       }
       get_user_ancestors: { Args: { p_user_id: string }; Returns: string[] }
       get_user_subtree: { Args: { user_id: string }; Returns: string[] }
+      get_user_subtree_branch_aware_at_month: {
+        Args: { p_as_of_month: string; p_branch_id: string; p_user_id: string }
+        Returns: string[]
+      }
       get_user_subtree_branch_aware: {
         Args: { branch_id?: string; user_id: string }
         Returns: string[]
@@ -2789,6 +2793,16 @@ export type Database = {
           p_assignment_group_id: string
           p_effective_month: string
           p_new_manager_id: string
+        }
+        Returns: string
+      }
+      transfer_assignment_subtree_to_branch: {
+        Args: {
+          p_assignment_group_id: string
+          p_effective_month: string
+          p_new_branch_id: string
+          p_new_manager_assignment_group_id: string | null
+          p_new_manager_id: string | null
         }
         Returns: string
       }
