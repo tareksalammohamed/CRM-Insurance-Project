@@ -2,12 +2,12 @@ import { friendlyError, getErrorCode } from '../../../lib/errorMessages';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, Pencil, Check, X as XIcon, Star } from 'lucide-react';
 import clsx from 'clsx';
-import { ROLE_LABELS, type UserRole } from '../../../lib/supabase';
+import { ROLE_LABELS, getRoleLevel, type UserRole } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { filterVisibleBranches } from '../../../lib/branchVisibility';
 import {
   fetchBranches, fetchUserBranchRolesForUser, addUserBranchRole,
-  updateUserBranchRole, endUserBranchRole,
+  updateUserBranchRole, endUserBranchRole, transferUserBranchRole,
 } from '../../../features/branches/services/branchesService';
 import type { Branch, UserBranchRoleRow } from '../../../features/branches/types';
 
@@ -63,6 +63,11 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   const [editAssignmentName, setEditAssignmentName] = useState('');
   const [editTarget, setEditTarget] = useState('0');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [transferringId, setTransferringId] = useState<string | null>(null);
+  const [transferManagerAssignmentGroupId, setTransferManagerAssignmentGroupId] = useState('');
+  const [transferSaving, setTransferSaving] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const transferMonth = currentAssignmentMonth();
 
   // بيعتمد على userId ودور المُشاهد فقط — نفس اللي بيتقرا جوّاه، فالتحميل
   // بيحصل مرة واحدة لكل مستخدم زي ما كان بالظبط.
@@ -148,6 +153,18 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleTransfer = async (r: UserBranchRoleRow) => {
+    const selectedManager = branchMembers.find((row) => row.assignment_group_id === transferManagerAssignmentGroupId && row.branch_id === r.branch_id && row.valid_from_month <= transferMonth && (!row.valid_to_month || row.valid_to_month > transferMonth));
+    if (!selectedManager) { setTransferError('اختر التكليف الإداري الجديد من القائمة'); return; }
+    if (getRoleLevel(selectedManager.role) >= getRoleLevel(r.role)) { setTransferError('لا يمكن إسناد التكليف إلى مدير درجته الوظيفية مساوية أو أدنى'); return; }
+    setTransferSaving(true); setTransferError(null);
+    try {
+      await transferUserBranchRole({ assignmentGroupId: r.assignment_group_id, newManagerId: selectedManager.user_id, newManagerAssignmentGroupId: selectedManager.assignment_group_id, role: r.role, effectiveMonth: transferMonth });
+      setTransferringId(null); setTransferManagerAssignmentGroupId(''); await load();
+    } catch (err) { setTransferError(friendlyError(err, 'تعذر تنفيذ النقل الإداري')); }
+    finally { setTransferSaving(false); }
   };
 
   const handleEnd = async (r: UserBranchRoleRow) => {
@@ -245,6 +262,11 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                         <Pencil className="w-4 h-4" />
                       </button>
                     )}
+                    {assignmentState(r) === 'active' && (
+                      <button type="button" onClick={() => { setTransferringId(transferringId === r.assignment_group_id ? null : r.assignment_group_id); setTransferManagerAssignmentGroupId(''); setTransferError(null); }} title="نقل إداري" className="px-2 py-1 rounded-lg hover:bg-primary-50 text-primary-700 text-xs font-medium">
+                        نقل إداري
+                      </button>
+                    )}
                     {assignmentState(r) === 'active' && !r.is_primary && (
                       <button type="button" onClick={() => handleEnd(r)} disabled={deletingId === r.id}
                         title="إنهاء التكليف مع الاحتفاظ بالسجل التاريخي"
@@ -256,6 +278,27 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                 )}
               </div>
             </div>
+            {transferringId === r.assignment_group_id && assignmentState(r) === 'active' && (
+              <div className="mt-2 p-3 rounded-lg border border-primary-200 bg-primary-50/40 space-y-2">
+                <p className="text-sm font-semibold text-secondary-900">نقل {r.assignment_name || ROLE_LABELS[r.role]}</p>
+                <p className="text-xs text-secondary-600">سيتم تحويل التبعية مع الاحتفاظ بتاريخها. العملاء والوثائق والتحصيلات المرتبطة بالمجموعة تظل كما هي، وتدخل ضمن نطاق الإدارة الجديدة من شهر السريان.</p>
+                <label className="input-label text-xs">المراقب / التكليف الإداري الجديد</label>
+                <select value={transferManagerAssignmentGroupId} onChange={(e) => setTransferManagerAssignmentGroupId(e.target.value)} className="input-field text-sm">
+                  <option value="">اختر الإدارة أو المراقب الجديد</option>
+                  {branchMembers.filter((m) => m.branch_id === r.branch_id && m.assignment_group_id !== r.assignment_group_id && m.valid_from_month <= transferMonth && (!m.valid_to_month || m.valid_to_month > transferMonth) && getRoleLevel(m.role) < getRoleLevel(r.role)).map((m) => (
+                    <option key={m.id} value={m.assignment_group_id}>{m.user?.name || 'مستخدم'} — {m.assignment_name || ROLE_LABELS[m.role]} · {ROLE_LABELS[m.role]}</option>
+                  ))}
+                </select>
+                <label className="input-label text-xs">شهر سريان النقل واحتساب التبعية</label>
+                <input type="month" value={transferMonth.slice(0, 7)} min={transferMonth.slice(0, 7)} max={transferMonth.slice(0, 7)} disabled className="input-field text-sm opacity-75" />
+                <p className="text-[11px] text-secondary-500">النقل يبدأ من أول الشهر التشغيلي الحالي؛ الشهور المقفلة لا تتغير.</p>
+                {transferError && <p className="text-xs text-error-600">{transferError}</p>}
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setTransferringId(null)} disabled={transferSaving} className="btn btn-secondary btn-sm">إلغاء</button>
+                  <button type="button" onClick={() => handleTransfer(r)} disabled={transferSaving || !transferManagerAssignmentGroupId} className="btn btn-primary btn-sm">{transferSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'تأكيد النقل'}</button>
+                </div>
+              </div>
+            )}
           ))}
         </div>
       )}
