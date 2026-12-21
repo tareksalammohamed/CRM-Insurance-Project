@@ -156,7 +156,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   };
 
   const handleTransfer = async (r: UserBranchRoleRow) => {
-    const selectedManager = branchMembers.find((row) => row.assignment_group_id === transferManagerAssignmentGroupId && row.branch_id === r.branch_id && row.valid_from_month <= transferMonth && (!row.valid_to_month || row.valid_to_month > transferMonth));
+    const selectedManager = branchMembers.find((row) => row.assignment_group_id === transferManagerAssignmentGroupId && row.assignment_group_id !== r.manager_assignment_group_id && row.branch_id === r.branch_id && row.valid_from_month <= transferMonth && (!row.valid_to_month || row.valid_to_month > transferMonth));
     if (!selectedManager) { setTransferError('اختر التكليف الإداري الجديد من القائمة'); return; }
     if (getRoleLevel(selectedManager.role) >= getRoleLevel(r.role)) { setTransferError('لا يمكن إسناد التكليف إلى مدير درجته الوظيفية مساوية أو أدنى'); return; }
     setTransferSaving(true); setTransferError(null);
@@ -285,7 +285,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                 <label className="input-label text-xs">المراقب / التكليف الإداري الجديد</label>
                 <select value={transferManagerAssignmentGroupId} onChange={(e) => setTransferManagerAssignmentGroupId(e.target.value)} className="input-field text-sm">
                   <option value="">اختر الإدارة أو المراقب الجديد</option>
-                  {branchMembers.filter((m) => m.branch_id === r.branch_id && m.assignment_group_id !== r.assignment_group_id && m.valid_from_month <= transferMonth && (!m.valid_to_month || m.valid_to_month > transferMonth) && getRoleLevel(m.role) < getRoleLevel(r.role)).map((m) => (
+                  {branchMembers.filter((m) => m.branch_id === r.branch_id && m.assignment_group_id !== r.assignment_group_id && m.assignment_group_id !== r.manager_assignment_group_id && m.valid_from_month <= transferMonth && (!m.valid_to_month || m.valid_to_month > transferMonth) && getRoleLevel(m.role) < getRoleLevel(r.role)).map((m) => (
                     <option key={m.id} value={m.assignment_group_id}>{m.user?.name || 'مستخدم'} — {m.assignment_name || ROLE_LABELS[m.role]} · {ROLE_LABELS[m.role]}</option>
                   ))}
                 </select>
