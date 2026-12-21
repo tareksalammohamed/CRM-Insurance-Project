@@ -206,6 +206,14 @@ BEGIN
     RAISE EXCEPTION 'لم يتم العثور على المجموعة أو أفرادها التابعين';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.user_branch_roles future_assignment
+    WHERE future_assignment.assignment_group_id = ANY(v_group_ids)
+      AND future_assignment.valid_from_month > v_month
+  ) THEN
+    RAISE EXCEPTION 'توجد تكليفات مستقبلية داخل المجموعة. راجعها أولاً حتى لا يتعارض النقل مع تغيير إداري مجدول.';
+  END IF;
+
   -- Move the root first, then descendants. Stable assignment IDs keep all
   -- customers, policies, installments, payments and documents linked.
   FOR v_node IN
