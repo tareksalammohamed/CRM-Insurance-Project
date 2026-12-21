@@ -110,7 +110,7 @@ export function useDashboard() {
       const monthEnd = endOfMonth(now);
       const monthStartStr = format(monthStart, 'yyyy-MM-dd');
 
-      const { userIds, raw, team, scope, assignmentGroupIds } = await read(async () => {
+      const { userIds, raw, team, scope, assignmentGroupIds, assignments, selected } = await read(async () => {
         const scope = await fetchDashboardScope(user!.id, currentBranchId);
         if (scope.status === 'error' || scope.status === 'offline-empty') throw new Error('تعذر التحقق من نطاق الفريق');
         const userIds = scope.data;
@@ -124,7 +124,7 @@ export function useDashboard() {
           ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr)
           : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
-        return { userIds, assignmentGroupIds, assignments, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
+        return { userIds, assignmentGroupIds, assignments, selected, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
       }, 0, () => requestId === dashboardRequestIdRef.current);
       const { customersRes, policiesRes, installmentsRes, paymentsRes } = raw;
       setAssignments(assignments);
@@ -178,7 +178,7 @@ export function useDashboard() {
         const dueDate = new Date(i.due_date);
         return isWithinInterval(dueDate, { start: monthStart, end: monthEnd });
       }));
-      setTeamPerformance(computeTeamPerformance(teamUsers, payments, user?.role as UserRole | undefined, branchRoles));
+      setTeamPerformance(computeTeamPerformance(teamUsers, scopedPayments, user?.role as UserRole | undefined, branchRoles));
 
 
     } catch (error) {
