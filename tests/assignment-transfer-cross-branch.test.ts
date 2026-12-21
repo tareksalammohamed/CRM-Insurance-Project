@@ -18,6 +18,7 @@ it('moves the selected assignment subtree to another active branch while preserv
   expect(migration).toContain('WITH RECURSIVE subtree AS');
   expect(migration).toContain('manager_assignment_group_id');
   expect(migration).toContain('SET valid_to_month = v_month');
+  expect(migration).toContain('v_row.valid_to_month, v_row.target');
   expect(migration).toContain('SET branch_id = p_new_branch_id');
   expect(migration).toContain('UPDATE public.policies');
   expect(migration).toContain('financial_records_rewritten');
