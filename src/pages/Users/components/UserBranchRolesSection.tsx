@@ -322,7 +322,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                   <option value="">اختر المدير المباشر</option>
                   <option value="__none__">بدون مدير مباشر / مسؤول الفرع</option>
                   {branchMembers.filter((m) => m.branch_id === transferBranchId && m.user_id !== r.user_id && m.assignment_group_id !== r.assignment_group_id && (transferBranchId !== r.branch_id || m.assignment_group_id !== r.manager_assignment_group_id) && m.valid_from_month <= transferMonth && (!m.valid_to_month || m.valid_to_month > transferMonth) && getRoleLevel(m.role) < getRoleLevel(r.role)).map((m) => (
-                    <option key={m.id} value={m.assignment_group_id}>{m.user?.name || 'مستخدم'} — {m.assignment_name || ROLE_LABELS[m.role]} · {ROLE_LABELS[m.role]}</option>
+                    <option key={m.id} value={m.assignment_group_id}>{m.user?.name || 'مستخدم'} — {m.assignment_name || ROLE_LABELS[m.role]} · {ROLE_LABELS[m.role]} · تكليف #{m.assignment_group_id.slice(0, 6)}</option>
                   ))}
                 </select>
                 <label className="input-label text-xs">شهر سريان النقل واحتساب التبعية</label>
