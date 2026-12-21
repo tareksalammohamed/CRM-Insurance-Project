@@ -77,6 +77,7 @@ DECLARE
   v_current public.user_branch_roles;
   v_manager public.user_branch_roles;
   v_new_id uuid;
+  v_new_manager_assignment_group_id uuid := NULL;
   v_cycle boolean := false;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'يجب تسجيل الدخول قبل نقل التبعية'; END IF;
@@ -101,11 +102,12 @@ BEGIN
     WHERE r.user_id = p_new_manager_id AND r.branch_id = v_current.branch_id
       AND r.valid_from_month <= v_month
       AND (r.valid_to_month IS NULL OR r.valid_to_month > v_month)
-      AND public.get_role_level(r.role) < public.get_role_level(p_new_role)
+      AND public.get_role_level(r.role) < public.get_role_level(v_current.role)
     ORDER BY r.is_primary DESC, r.valid_from_month DESC LIMIT 1;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'المدير الجديد غير صالح أو غير نشط في نفس الفرع أو درجته الوظيفية غير مناسبة';
     END IF;
+    v_new_manager_assignment_group_id := v_manager.assignment_group_id;
     IF v_manager.assignment_group_id = v_current.assignment_group_id THEN
       RAISE EXCEPTION 'لا يمكن إسناد التكليف إلى نفسه';
     END IF;
@@ -128,8 +130,8 @@ BEGIN
   END IF;
 
   IF v_current.valid_from_month = v_month THEN
-    UPDATE public.user_branch_roles SET role = p_new_role, manager_id = p_new_manager_id,
-      manager_assignment_group_id = v_manager.assignment_group_id, updated_at = now()
+    UPDATE public.user_branch_roles SET manager_id = p_new_manager_id,
+      manager_assignment_group_id = v_new_manager_assignment_group_id, updated_at = now()
     WHERE id = v_current.id RETURNING id INTO v_new_id;
   ELSE
     UPDATE public.user_branch_roles SET valid_to_month = v_month, updated_at = now()
@@ -138,8 +140,8 @@ BEGIN
       user_id, branch_id, role, manager_id, manager_assignment_group_id,
       is_primary, assignment_group_id, assignment_name, valid_from_month, target
     ) VALUES (
-      v_current.user_id, v_current.branch_id, p_new_role, p_new_manager_id,
-      v_manager.assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
+      v_current.user_id, v_current.branch_id, v_current.role, p_new_manager_id,
+      v_new_manager_assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
       v_current.assignment_name, v_month, v_current.target
     ) RETURNING id INTO v_new_id;
   END IF;
@@ -157,7 +159,7 @@ BEGIN
       'old_manager_id', v_current.manager_id,
       'old_manager_assignment_group_id', v_current.manager_assignment_group_id,
       'new_manager_id', p_new_manager_id,
-      'new_manager_assignment_group_id', v_manager.assignment_group_id,
+      'new_manager_assignment_group_id', v_new_manager_assignment_group_id,
       'effective_month', v_month, 'history_preserved', true,
       'descendants_follow_stable_assignment_group', true
     ), jsonb_build_object('assignment_group_id', p_assignment_group_id));
@@ -175,6 +177,7 @@ DECLARE
   v_current public.user_branch_roles;
   v_manager public.user_branch_roles;
   v_new_id uuid;
+  v_new_manager_assignment_group_id uuid := NULL;
   v_cycle boolean := false;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'يجب تسجيل الدخول قبل نقل التبعية'; END IF;
@@ -204,6 +207,7 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'المدير الجديد غير صالح أو غير نشط في نفس الفرع أو درجته الوظيفية غير مناسبة';
     END IF;
+    v_new_manager_assignment_group_id := v_manager.assignment_group_id;
     IF v_manager.assignment_group_id = v_current.assignment_group_id THEN
       RAISE EXCEPTION 'لا يمكن إسناد التكليف إلى نفسه';
     END IF;
@@ -227,7 +231,7 @@ BEGIN
 
   IF v_current.valid_from_month = v_month THEN
     UPDATE public.user_branch_roles SET role = p_new_role, manager_id = p_new_manager_id,
-      manager_assignment_group_id = v_manager.assignment_group_id, updated_at = now()
+      manager_assignment_group_id = v_new_manager_assignment_group_id, updated_at = now()
     WHERE id = v_current.id RETURNING id INTO v_new_id;
   ELSE
     UPDATE public.user_branch_roles SET valid_to_month = v_month, updated_at = now()
@@ -237,7 +241,7 @@ BEGIN
       is_primary, assignment_group_id, assignment_name, valid_from_month, target
     ) VALUES (
       v_current.user_id, v_current.branch_id, p_new_role, p_new_manager_id,
-      v_manager.assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
+      v_new_manager_assignment_group_id, v_current.is_primary, v_current.assignment_group_id,
       v_current.assignment_name, v_month, v_current.target
     ) RETURNING id INTO v_new_id;
   END IF;
@@ -255,7 +259,7 @@ BEGIN
       'old_manager_id', v_current.manager_id,
       'old_manager_assignment_group_id', v_current.manager_assignment_group_id,
       'new_manager_id', p_new_manager_id,
-      'new_manager_assignment_group_id', v_manager.assignment_group_id,
+      'new_manager_assignment_group_id', v_new_manager_assignment_group_id,
       'effective_month', v_month, 'history_preserved', true,
       'descendants_follow_stable_assignment_group', true
     ), jsonb_build_object('assignment_group_id', p_assignment_group_id));
