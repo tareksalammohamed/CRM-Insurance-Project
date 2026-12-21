@@ -19,7 +19,7 @@ it('filters ownership and branch before paging through every matching payment', 
   const result = await fetchCommissionSourceData('owner', new Date(2026, 10, 1), 'branch');
   expect(result.year1Payments).toHaveLength(1001);
   expect(mocks.selects.some(columns => columns.includes('start_date') && columns.includes('assignment_group_id'))).toBe(true);
-  expect(mocks.keys[0]).toContain('commissions:source:policy-issue-v2:');
+  expect(mocks.keys[0]).toContain('commissions:source:policy-issue-v3:');
   expect(mocks.filters).toContainEqual(['payments', 'installment.policy.owner_id', 'owner']);
   expect(mocks.filters).toContainEqual(['user_branch_roles', 'branch_id', 'branch']);
   expect(mocks.filters).not.toContainEqual(['payments', 'installment.policy.branch_id', 'branch']);
