@@ -12,6 +12,7 @@ import { format, startOfMonth, endOfMonth, addMonths, isWithinInterval } from 'd
 import type { DashboardStats, TeamPerformance, TeamMemberDetail } from '../types';
 import {
   fetchDashboardScope, fetchDashboardRawData, fetchTeamUsers, fetchDashboardBranchRoles,
+  fetchDashboardAssignments, fetchAssignmentSubtreeIds, fetchDashboardAssignmentTeam,
 } from '../services/dashboardService';
 import { computeDashboardStats, computeTeamPerformance, computeChartData, computeTeamAchievementDetails, buildBranchAwareChildrenMap } from '../business/dashboardCalculator';
 import type { CancellationSummary } from '../../Cancellations/types';
@@ -29,6 +30,8 @@ export function useDashboard() {
   const [teamError, setTeamError] = useState<string | null>(null);
   const [teamLoading, setTeamLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [assignments, setAssignments] = useState<any[]>([]);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState('all');
   const [teamPerformance, setTeamPerformance] = useState<TeamPerformance[]>([]);
   const [loading, setLoading] = useState(true);
   // وقت آخر تحديث ناجح للبيانات + حالة "جاري التحديث" منفصلة عن loading
@@ -44,7 +47,7 @@ export function useDashboard() {
   // لأنها مبنية على payment_month الفعلي المسجَّل وقت السداد.
   const operationalMonth = useOperationalMonth(user?.id);
   const { selectedMonth, setSelectedMonth, isCurrentMonth } = operationalMonth;
-  const dashboardScope = `${user?.id}:${currentBranchId}:${format(selectedMonth, 'yyyy-MM')}`;
+  const dashboardScope = `${user?.id}:${currentBranchId}:${format(selectedMonth, 'yyyy-MM')}:${selectedAssignmentId}`;
   const [loadedDashboardScope, setLoadedDashboardScope] = useState('');
   const [chartData, setChartData] = useState<{ production: number; collection: number }>({ production: 0, collection: 0 });
   // مؤشر "نسبة الإلغاءات" — يُحمَّل بشكل مستقل تماماً ولا يؤثر على أي حساب آخر في الصفحة
@@ -107,18 +110,24 @@ export function useDashboard() {
       const monthEnd = endOfMonth(now);
       const monthStartStr = format(monthStart, 'yyyy-MM-dd');
 
-      const { userIds, raw, team, scope } = await read(async () => {
+      const { userIds, raw, team, scope, assignmentGroupIds } = await read(async () => {
         const scope = await fetchDashboardScope(user!.id, currentBranchId);
         if (scope.status === 'error' || scope.status === 'offline-empty') throw new Error('تعذر التحقق من نطاق الفريق');
         const userIds = scope.data;
+        const assignments = await fetchDashboardAssignments(user!.id, monthStartStr, currentBranchId);
         if (requestId !== dashboardRequestIdRef.current) throw Object.assign(new Error('قراءة قديمة'), { name: 'AbortError' });
-        const team = read(() => Promise.all([
-          fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds),
-        ]), 1, () => requestId === dashboardRequestIdRef.current)
+        const selected = selectedAssignmentId === 'all' ? assignments : assignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
+        const assignmentGroupIds = assignments.length
+          ? (await Promise.all(selected.map((a: any) => fetchAssignmentSubtreeIds(a.assignment_group_id, monthStartStr)))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
+          : undefined;
+        const team = read(() => assignmentGroupIds?.length
+          ? fetchDashboardAssignmentTeam(assignmentGroupIds, monthStartStr)
+          : Promise.all([fetchTeamUsers(userIds), fetchDashboardBranchRoles(currentBranchId, userIds)]).then(([users, roles]) => ({ users, roles })), 1, () => requestId === dashboardRequestIdRef.current)
           .then(data => ({ data }), error => ({ error }));
-        return { userIds, raw: await fetchDashboardRawData(userIds, monthStartStr), team, scope };
+        return { userIds, assignmentGroupIds, assignments, raw: await fetchDashboardRawData(userIds, monthStartStr, assignmentGroupIds), team, scope };
       }, 0, () => requestId === dashboardRequestIdRef.current);
       const { customersRes, policiesRes, installmentsRes, paymentsRes } = raw;
+      setAssignments(assignments);
 
       // لو بدأ طلب أحدث (تغيير حساب/فرع/شهر)، تجاهل نتيجة الطلب القديم
       // بالكامل حتى لا يظهر إجمالي مستخدم آخر في الصفحة الحالية.
@@ -140,11 +149,12 @@ export function useDashboard() {
         userIds,
         monthStart,
         monthEnd,
-        target: user?.target || 0,
+        target: assignments.length ? selectedAssignmentId === 'all' ? selected.reduce((sum: number, a: any) => sum + Number(a.target || 0), 0) : Number(selected[0]?.target || 0) : user?.target || 0,
+        assignmentGroupIds,
       }));
 
       setLoadedDashboardScope(dashboardScope);
-      setChartData(computeChartData(payments, userIds));
+      setChartData(computeChartData(payments, userIds, assignmentGroupIds));
       const verifiedTimes = [scope.cachedAt, raw.cachedAt].filter((time): time is number => typeof time === 'number');
       setLastUpdated(degraded ? (verifiedTimes.length ? new Date(Math.min(...verifiedTimes)) : null) : new Date());
       mainLoaded = true;
@@ -153,14 +163,18 @@ export function useDashboard() {
       if (degraded) { setTeamError('تعذر تحديث ملخص الفريق؛ أعد تحديث بيانات الرئيسية لعرض أداء الفريق المؤكد.'); return; }
       const teamResult = await team;
       if ('error' in teamResult) throw teamResult.error;
-      const [teamUsers, branchRoles] = teamResult.data;
+      const assignmentMode = Array.isArray(teamResult.data) && teamResult.data.length >= 0;
+      const teamUsers = assignmentMode ? teamResult.data : teamResult.data.users;
+      const branchRoles = assignmentMode ? new Map() : teamResult.data.roles;
+      const scopedPayments = assignmentMode && assignmentGroupIds?.length ? payments.filter((p: any) => assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)).map((p: any) => ({ ...p, installment: { ...p.installment, policy: { ...p.installment?.policy, owner_id: p.installment?.policy?.assignment_group_id } } })) : payments;
+      const scopedInstallments = assignmentMode && assignmentGroupIds?.length ? installments.filter((i: any) => assignmentGroupIds.includes(i.policy?.assignment_group_id)).map((i: any) => ({ ...i, policy: { ...i.policy, owner_id: i.policy?.assignment_group_id } })) : installments;
       if (requestId !== dashboardRequestIdRef.current) return;
       setTeamUsersRaw(teamUsers);
-      setTeamPaymentsRaw(payments);
+      setTeamPaymentsRaw(scopedPayments);
       setTeamBranchRoles(branchRoles);
       // نفس منطق "dueInstallments" فى computeDashboardStats: أقساط لم
       // تُسدد بعد ويقع تاريخ استحقاقها ضمن الشهر الحالي.
-      setTeamDueInstallmentsRaw(installments.filter((i: any) => {
+      setTeamDueInstallmentsRaw(scopedInstallments.filter((i: any) => {
         const dueDate = new Date(i.due_date);
         return isWithinInterval(dueDate, { start: monthStart, end: monthEnd });
       }));
@@ -177,7 +191,7 @@ export function useDashboard() {
     } finally {
       if (requestId === dashboardRequestIdRef.current) { if (!silent) setLoading(false); setTeamLoading(false); }
     }
-  }, [user, currentBranchId, selectedMonth, read, operationalMonth.ready, dashboardScope]);
+  }, [user, currentBranchId, selectedMonth, read, operationalMonth.ready, dashboardScope, selectedAssignmentId]);
 
   useEffect(() => {
     if (user) loadDashboardData();
@@ -274,6 +288,9 @@ export function useDashboard() {
   return {
     user,
     stats,
+    assignments,
+    selectedAssignmentId,
+    setSelectedAssignmentId,
     loading: loading || (!dashboardError && loadedDashboardScope !== dashboardScope),
     teamLoading,
     teamError,

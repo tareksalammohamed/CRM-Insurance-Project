@@ -15,6 +15,9 @@ import { AdminDashboard } from '../AdminDashboard';
 function OperationalDashboard() {
   const {
     stats,
+    assignments,
+    selectedAssignmentId,
+    setSelectedAssignmentId,
     loading,
     teamLoading,
     teamError,
@@ -53,6 +56,15 @@ function OperationalDashboard() {
   return (
     <div className="dashboard-page space-y-6 animate-fadeIn">
       <LoadNotice message={dashboardNotice} loading={refreshing} onRetry={() => void refresh()} />
+      {assignments.length > 1 && (
+        <div className="card p-3">
+          <label htmlFor="dashboard-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label>
+          <select id="dashboard-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}>
+            <option value="all">كل الإدارات</option>
+            {assignments.map((assignment: any) => <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || assignment.role} — {assignment.branch?.name || 'بدون فرع'}</option>)}
+          </select>
+        </div>
+      )}
       <DashboardHeader
         selectedMonth={selectedMonth}
         isCurrentMonth={isCurrentMonth}

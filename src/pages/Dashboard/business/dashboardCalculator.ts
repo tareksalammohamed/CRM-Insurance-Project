@@ -38,18 +38,17 @@ export interface ComputeStatsParams {
   monthStart: Date;
   monthEnd: Date;
   target: number;
+  assignmentGroupIds?: string[];
 }
 
 export function computeDashboardStats({
-  customersCount, policies, installmentsRaw, paymentsRaw, userIds, monthStart, monthEnd, target,
+  customersCount, policies, installmentsRaw, paymentsRaw, userIds, monthStart, monthEnd, target, assignmentGroupIds,
 }: ComputeStatsParams): DashboardStats {
-  const filteredInstallments = installmentsRaw.filter(
-    (i: any) => userIds.includes(i.policy?.owner_id)
-  );
-
-  const filteredPayments = paymentsRaw.filter(
-    (p: any) => userIds.includes(p.installment?.policy?.owner_id)
-  );
+  const inScope = (row: any) => assignmentGroupIds?.length
+    ? assignmentGroupIds.includes(row?.assignment_group_id)
+    : userIds.includes(row?.owner_id);
+  const filteredInstallments = installmentsRaw.filter((i: any) => inScope(i.policy));
+  const filteredPayments = paymentsRaw.filter((p: any) => inScope(p.installment?.policy));
 
   const activePolicies = policies.filter((p) => p.status === 'active').length;
   const cancelledPolicies = policies.filter((p) => p.status === 'cancelled').length;
@@ -278,10 +277,10 @@ export function computeTeamAchievementDetails(
   return result;
 }
 
-export function computeChartData(payments: any[], userIds: string[]) {
-  const filteredPayments = payments.filter(
-    (p: any) => userIds.includes(p.installment?.policy?.owner_id)
-  );
+export function computeChartData(payments: any[], userIds: string[], assignmentGroupIds?: string[]) {
+  const filteredPayments = payments.filter((p: any) => assignmentGroupIds?.length
+    ? assignmentGroupIds.includes(p.installment?.policy?.assignment_group_id)
+    : userIds.includes(p.installment?.policy?.owner_id));
 
   const production = filteredPayments
     .filter((p: any) => p.installment?.is_first)
