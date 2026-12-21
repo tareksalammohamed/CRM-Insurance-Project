@@ -1,17 +1,7 @@
-import { useCallback, useRef } from 'react';
-import { cancelSeverelyOverduePolicies } from '../services/collectionService';
+import { useCallback } from 'react';
 
-// Shared by list and KPIs for this page visit. Filter/page changes never write.
-export function useCollectionMaintenance(userId: string | undefined) {
-  const run = useRef<{ userId: string; promise: Promise<void> } | null>(null);
-  return useCallback((): Promise<void> => {
-    if (!userId) return Promise.resolve();
-    if (!run.current || run.current.userId !== userId) {
-      const promise = cancelSeverelyOverduePolicies().catch((error) => {
-        console.error('Error cancelling severely overdue policies:', error);
-      });
-      run.current = { userId, promise };
-    }
-    return run.current.promise;
-  }, [userId]);
+// الإلغاء التلقائي للوثائق المتأخرة يتم من pg_cron يوميًا الساعة 02:00 بتوقيت القاهرة.
+// فتح صفحة التحصيل يظل قراءة فقط ولا يشغّل عملية كتابة عامة على كل الوثائق.
+export function useCollectionMaintenance(_userId: string | undefined) {
+  return useCallback(() => Promise.resolve(), []);
 }
