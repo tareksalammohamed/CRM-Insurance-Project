@@ -19,7 +19,7 @@ The live database now enforces:
 - `get_my_profile()` is executable only by authenticated users and service role, not anonymous clients.
 
 The assignment migration chain is recorded locally with the exact applied Supabase versions:
-`20261221104541`, `20261221110203`, `20261221110316`, `20261221132252`, `20261221132310`, `20261221135749`, `20261221140530`, `20261221141028`, and `20261221141049`.
+`20261221104541`, `20261221110203`, `20261221110316`, `20261221132252`, `20261221132310`, `20261221135749`, `20261221140530`, `20261221141028`, and `20261221141049`, and `20261221141818`.
 
 ## Data integrity checks
 
@@ -29,7 +29,7 @@ No customer, policy, installment, payment, or document ownership was rewritten. 
 
 ## Migration-history limitation
 
-The Supabase migration ledger contains 217 applied versions, while the repository currently contains 161 corresponding SQL files. All 161 tracked files are now version-aligned with the live ledger. There are still 56 historical ledger entries for which the original SQL source is not present in the repository.
+The Supabase migration ledger contains 218 applied versions, while the repository currently contains 162 corresponding SQL files. All 162 tracked files are now version-aligned with the live ledger. There are still 56 historical ledger entries for which the original SQL source is not present in the repository.
 
 Those 56 migrations were not replaced with fabricated no-op files. Their exact SQL must be recovered or a verified full schema baseline must be produced before treating a fresh database reset as reproducible. The live production schema itself was inspected and validated; this remaining limitation concerns historical source reconstruction, not the integrity checks on the current database.
 
