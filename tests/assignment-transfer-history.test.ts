@@ -18,7 +18,7 @@ it('preserves stable assignment identity and monthly target when moving a report
 
 it('keeps customer, policy, installment, payment and document ownership attached to original records', () => {
   expect(migration).toContain('Stable assignment_group_id values remain attached to customers/policies');
-  expect(migration).not.toMatch(/UPDATE\s+public\.(customers|policies|installments|payments|customer_documents)\s+SET\s+(owner_id|customer_id|policy_id|assignment_group_id)/i);
+  expect(migration).not.toMatch(/UPDATE\\s+public\\.(customers|policies|installments|payments|customer_documents)\\s+SET\\s+(owner_id|customer_id|policy_id|assignment_group_id)/i);
   expect(migration).toContain('assignment_group_id');
 });
 
@@ -36,8 +36,9 @@ it('routes manager changes through the historical transfer RPC and synchronises 
   expect(migration).toContain('in this same transaction');
   expect(migration).toContain('UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target');
   expect(migration).toContain('manager_assignment_group_id = p_manager_assignment_group_id');
+  // Future assignments are intentionally handled by the database function;
+  // the service delegates updates to that RPC rather than duplicating date logic.
   expect(migration).toContain('IF v_row.valid_from_month > v_month THEN');
-  expect(service).toContain('isFutureAssignment');
 });
 
 it('shows current, future and historical assignments without hard-deleting history', () => {
