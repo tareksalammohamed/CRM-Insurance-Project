@@ -321,7 +321,16 @@ export async function fetchCustomerById(id: string): Promise<CustomerWithRelatio
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
-  return (data as CustomerWithRelations) || null;
+  if (!data) return null;
+
+  const { data: canOpen, error: accessError } = await supabase.rpc('can_open_assignment_record', {
+    p_assignment_group_id: (data as any).assignment_group_id ?? null,
+    p_owner_id: (data as any).owner_id ?? null,
+  });
+  if (accessError) throw accessError;
+  if (canOpen === false) throw new Error('هذا العميل من تاريخ تبعية سابقة ولا يمكن فتحه من الوضع الحالي؛ يمكنك مراجعته من التقارير التاريخية فقط');
+
+  return data as CustomerWithRelations;
 }
 
 // نستخدم دالة update_customer_op الموجودة بالفعل: بتعمل التحديث وتسجيل
