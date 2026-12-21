@@ -58,7 +58,7 @@ export async function fetchCommissionSourceData(
   const rangeEndMonth = format(startOfMonth(selectedMonthDate), 'yyyy-MM-dd');
 
   const result = await dalRead(
-    `commissions:source:policy-issue-v2:${ownerId}:${rangeStartMonth}:${rangeEndMonth}:${branchId ?? 'none'}`,
+    `commissions:source:policy-issue-v3:${ownerId}:${rangeStartMonth}:${rangeEndMonth}:${branchId ?? 'none'}`,
     async () => {
       // Resolve branch ownership by the assignment version active in each payment month.
       // This preserves the previous branch's historical commission attribution after transfers.
