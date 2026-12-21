@@ -33,6 +33,8 @@ The Supabase migration ledger contains 217 applied versions, while the repositor
 
 Those 56 migrations were not replaced with fabricated no-op files. Their exact SQL must be recovered or a verified full schema baseline must be produced before treating a fresh database reset as reproducible. The live production schema itself was inspected and validated; this remaining limitation concerns historical source reconstruction, not the integrity checks on the current database.
 
+- Automatic overdue-policy cancellation keeps the same three-month rule but is scheduled daily at 02:00 Cairo; the collection page no longer triggers the global update. This is separate from monthly closing.
+
 ## Security notes
 
 - `get_my_profile()` is no longer exposed to anonymous clients.
