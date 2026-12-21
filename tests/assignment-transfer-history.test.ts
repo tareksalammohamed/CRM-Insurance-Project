@@ -49,5 +49,6 @@ it('shows current, future and historical assignments without hard-deleting histo
   expect(section).toContain("'تاريخي'");
   expect(section).toContain('endUserBranchRole');
   expect(section).toContain("!roles.some((row) => row.is_primary && assignmentState(row) !== 'history')");
+  expect(section).toContain("roles.filter((row) => assignmentState(row) !== 'history').length > 1");
   expect(section).not.toContain('handleDelete');
 });

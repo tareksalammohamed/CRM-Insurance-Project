@@ -197,7 +197,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                     {/* لو ده وضعه الوحيد، ممكن يفضل وكيل/وكيل بريميوم عادي. لو
                         عنده أكتر من وضع، لازم نمنع وكيل/وكيل بريميوم هنا كمان
                         (نفس قيد migration 057) عشان مايترفضش من السيرفر. */}
-                    {(roles.length > 1 ? ADD_ROLE_OPTIONS : ALL_ROLE_OPTIONS).map((ro) => (
+                    {(roles.filter((row) => assignmentState(row) !== 'history').length > 1 ? ADD_ROLE_OPTIONS : ALL_ROLE_OPTIONS).map((ro) => (
                       <option key={ro} value={ro}>{ROLE_LABELS[ro]}</option>
                     ))}
                   </select>
