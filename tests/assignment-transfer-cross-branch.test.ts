@@ -10,6 +10,7 @@ const closing = readFileSync(new URL('../src/pages/MonthlyClosing/index.tsx', im
 const collection = readFileSync(new URL('../src/pages/Collection/services/collectionService.ts', import.meta.url), 'utf8');
 const commissions = readFileSync(new URL('../src/pages/Commissions/services/commissionsService.ts', import.meta.url), 'utf8');
 const year2 = readFileSync(new URL('../src/pages/Collection/year2/year2CollectionService.ts', import.meta.url), 'utf8');
+const databaseTypes = readFileSync(new URL('../src/lib/database.types.ts', import.meta.url), 'utf8');
 
 it('moves the selected assignment subtree to another active branch while preserving stable assignment identities', () => {
   expect(migration).toContain('transfer_assignment_subtree_to_branch');
@@ -34,6 +35,8 @@ it('allows selecting the destination branch and exact active manager assignment 
   expect(section).toContain('transferAssignmentSubtreeToBranch');
   expect(service).toContain("supabase.rpc('transfer_assignment_subtree_to_branch'");
   expect(service).toContain('clearAllDataCache');
+  expect(databaseTypes).toContain('transfer_assignment_subtree_to_branch');
+  expect(databaseTypes).toContain('get_user_subtree_branch_aware_at_month');
 });
 
 it('resolves branch hierarchy from the assignment version active in the selected month', () => {
