@@ -84,7 +84,7 @@ export async function fetchCommissionSourceData(
       const readYear2 = async () => {
         const rows: RawYear2Payment[] = [];
         for (let offset = 0; ; offset += 500) {
-          let query = supabase.from('year2_payments').select(`id, amount, payment_date,
+          const query = supabase.from('year2_payments').select(`id, amount, payment_date,
             policy:policy_id!inner(id, policy_number, start_date, payment_method, sum_assured, owner_id, assignment_group_id,
               customer:customer_id(name))`)
             .eq('is_cancelled', false).eq('policy.owner_id', ownerId)
