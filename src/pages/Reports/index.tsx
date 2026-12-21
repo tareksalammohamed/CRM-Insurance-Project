@@ -191,17 +191,17 @@ export function Reports() {
         const baseUserIds = await fetchUserSubtreeIds(user!.id, currentBranchId);
         const selectedAssignments = selectedAssignmentId === 'all' ? reportAssignments : reportAssignments.filter((a: any) => a.assignment_group_id === selectedAssignmentId);
         let assignmentGroupIds: string[] | undefined = reportAssignments.length
-          ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
+          ? (await Promise.all(selectedAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(end), 'yyyy-MM-dd'))))).flat().filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)
           : undefined;
         // لو اختار مستخدمًا بعينه، نضيّق نطاق التعيينات إلى تكليفاته هو وفريقه
         // بدل الاكتفاء بتصفية user_id التي قد تخلط تكليفين للشخص نفسه.
         if (selectedUserId && assignmentGroupIds !== undefined) {
-          const selectedUserAssignments = await fetchReportAssignments(selectedUserId, format(startOfMonth(start), 'yyyy-MM-dd'), currentBranchId);
-          const selectedUserGroups = (await Promise.all(selectedUserAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(start), 'yyyy-MM-dd'))))).flat();
+          const selectedUserAssignments = await fetchReportAssignments(selectedUserId, format(startOfMonth(end), 'yyyy-MM-dd'), currentBranchId);
+          const selectedUserGroups = (await Promise.all(selectedUserAssignments.map((a: any) => fetchReportAssignmentSubtree(a.assignment_group_id, format(startOfMonth(end), 'yyyy-MM-dd'))))).flat();
           const selectedSet = new Set(selectedUserGroups);
           assignmentGroupIds = assignmentGroupIds.filter((id) => selectedSet.has(id));
         }
-        const assignmentUserIds = assignmentGroupIds !== undefined ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')) : baseUserIds;
+        const assignmentUserIds = assignmentGroupIds !== undefined ? await fetchUsersForAssignmentGroups(assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd')) : baseUserIds;
         // نحافظ على فلتر المستخدم داخل نطاق التكليف المختار.
         const userIds = selectedUserId
           ? (await fetchUserSubtreeIds(selectedUserId, currentBranchId)).filter((id) => baseUserIds.includes(id) && assignmentUserIds.includes(id))
@@ -305,7 +305,7 @@ export function Reports() {
     // الثلاثة مستقلون (لا يعتمد أي منهم على نتيجة الآخر) — تنفيذهم بالتوازي
     // بدل التسلسل يقلّل زمن التحميل دون أي تغيير فى النتيجة
     const [agents, payments, dailyStats] = await Promise.all([
-      fetchAgentsForReport(userIds, assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')),
+      fetchAgentsForReport(userIds, assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd')),
       fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
@@ -321,8 +321,8 @@ export function Reports() {
   };
 
   const loadGroupLeadersReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd'));
-    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
+    const leaders = await fetchUsersByRole(userIds, ['group_leader'], assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd'));
+    const performance = await fetchLeadersPerformance(leaders, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(end), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'رئيس المجموعة');
 
     return { data: { leaders: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };
@@ -339,7 +339,7 @@ export function Reports() {
 
   const loadSupervisoryPerformanceReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
     const [users, payments, dailyStats] = await Promise.all([
-      fetchSupervisoryPerformanceUsers(userIds, currentBranchId, assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd')),
+      fetchSupervisoryPerformanceUsers(userIds, currentBranchId, assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd')),
       fetchSimplePaymentsInRange(start, end, assignmentGroupIds),
       fetchDailyStatsForUsers(userIds, start, end),
     ]);
@@ -349,8 +349,8 @@ export function Reports() {
   };
 
   const loadSupervisorsReport = async (userIds: string[], start: Date, end: Date, assignmentGroupIds?: string[]) => {
-    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds, format(startOfMonth(start), 'yyyy-MM-dd'));
-    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(start), 'yyyy-MM-dd'), assignmentGroupIds);
+    const supervisors = await fetchUsersByRole(userIds, ['supervisor', 'general_supervisor'], assignmentGroupIds, format(startOfMonth(end), 'yyyy-MM-dd'));
+    const performance = await fetchLeadersPerformance(supervisors, start, end, currentBranchId, activityTargets ?? undefined, assignmentGroupIds !== undefined, format(startOfMonth(end), 'yyyy-MM-dd'), assignmentGroupIds);
     const { details } = computeTeamPerformanceReport(performance, 'المراقب');
 
     return { data: { supervisors: performance, details }, chartData: performance.map((p) => ({ name: p.name, value: p.finalScore })) };
