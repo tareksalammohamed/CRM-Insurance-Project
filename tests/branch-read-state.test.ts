@@ -4,12 +4,13 @@ vi.mock('../src/lib/supabase', () => ({ supabase: {} }));
 vi.mock('../src/lib/dataAccessLayer', () => ({ dalRead: mocks.read, freshDalRead: mocks.fresh }));
 import { fetchUserSubtreeIdsBranchAware, fetchUserSubtreeReadBranchAware } from '../src/lib/branchHierarchy';
 beforeEach(() => vi.resetAllMocks());
-it('keeps the legacy array API while allowing the dashboard to inspect cached hierarchy state', async () => {
+it('uses a fresh branch hierarchy read while preserving the legacy array API', async () => {
   const cached = { data: ['leader', 'agent'], status: 'offline-cache', cachedAt: 100, isStale: true };
-  mocks.read.mockResolvedValue(cached);
+  mocks.fresh.mockResolvedValue(cached);
   expect(await fetchUserSubtreeIdsBranchAware('test', 'leader', 'branch')).toEqual(cached.data);
   expect(await fetchUserSubtreeReadBranchAware('test', 'leader', 'branch')).toBe(cached);
-  expect(mocks.read.mock.calls[0][0]).toBe('test:subtree:leader:branch');
+  expect(mocks.fresh.mock.calls[0][0]).toBe('test:subtree:leader:branch:current');
+  expect(mocks.read).not.toHaveBeenCalled();
 });
 it('preserves the verified read path used by existing financial reports', async () => {
   mocks.fresh.mockRejectedValue(new Error('unverified'));
