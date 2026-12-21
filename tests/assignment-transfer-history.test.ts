@@ -36,7 +36,7 @@ it('routes manager changes through the historical transfer RPC and synchronises 
   expect(migration).toContain('in this same transaction');
   expect(migration).toContain('UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target');
   expect(migration).toContain('manager_assignment_group_id = p_manager_assignment_group_id');
-  expect(migration).toContain('Future assignments can be edited as scheduled rows');
+  expect(migration).toContain('IF v_row.valid_from_month > v_month THEN');
   expect(service).toContain('isFutureAssignment');
 });
 
