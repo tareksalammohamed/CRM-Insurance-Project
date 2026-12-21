@@ -48,7 +48,7 @@ BEGIN
   END IF;
 
   WITH RECURSIVE active_assignments AS (
-    SELECT r.assignment_group_id, r.user_id
+    SELECT r.assignment_group_id, r.user_id, r.manager_assignment_group_id
     FROM public.user_branch_roles r
     WHERE r.branch_id = p_branch_id
       AND r.valid_from_month <= v_month
@@ -64,14 +64,7 @@ BEGIN
     SELECT child.assignment_group_id, child.user_id
     FROM active_assignments child
     JOIN subtree parent
-      ON child.assignment_group_id IN (
-        SELECT r.assignment_group_id
-        FROM public.user_branch_roles r
-        WHERE r.manager_assignment_group_id = parent.assignment_group_id
-          AND r.branch_id = p_branch_id
-          AND r.valid_from_month <= v_month
-          AND (r.valid_to_month IS NULL OR r.valid_to_month > v_month)
-      )
+      ON child.manager_assignment_group_id = parent.assignment_group_id
   )
   SELECT COALESCE(array_agg(DISTINCT user_id), ARRAY[p_user_id]::uuid[])
   INTO v_result
