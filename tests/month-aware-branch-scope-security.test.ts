@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { resolve } from 'node:path';
 
 const migration = readFileSync(
-  new URL('../supabase/migrations/20261221174000_secure_month_aware_branch_scope.sql', import.meta.url),
+  resolve(process.cwd(), 'supabase/migrations/20261221174000_secure_month_aware_branch_scope.sql'),
   'utf8',
 );
 
