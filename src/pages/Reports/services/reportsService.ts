@@ -136,7 +136,7 @@ export async function fetchInstallmentsDueInRange(userIds: string[], start: Date
 
 export async function fetchAgentsForReport(userIds: string[], assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
-    `reports:agentsForReport:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}`,
+    `reports:agentsForReport:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${monthStart || 'current'}`,
     async () => {
       if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
@@ -203,7 +203,7 @@ export async function fetchUsersInSubtree(userIds: string[]) {
 
 export async function fetchSupervisoryPerformanceUsers(userIds: string[], branchId: string | null = null, assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
-    `reports:supervisoryPerformanceUsers:v2:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${branchId || 'all'}:${monthStart || 'current'}`,
+    `reports:supervisoryPerformanceUsers:v3:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${branchId || 'all'}:${monthStart || 'current'}`,
     async () => {
       if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
@@ -243,7 +243,7 @@ export async function fetchSupervisoryPerformanceUsers(userIds: string[], branch
 
 export async function fetchUsersByRole(userIds: string[], roles: string[], assignmentGroupIds?: string[], monthStart?: string) {
   const result = await dalRead(
-    `reports:usersByRole:v3:${assignmentGroupIds?.slice().sort().join(',') || userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}`,
+    `reports:usersByRole:v4:${assignmentGroupIds !== undefined ? assignmentGroupIds.slice().sort().join(',') : userIds.slice().sort().join(',')}:${roles.slice().sort().join(',')}:${monthStart || 'current'}`,
     async () => {
       if (assignmentGroupIds !== undefined) {
         const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
