@@ -13,7 +13,7 @@ vi.mock('../src/components/ui/SaveAsImageButton', () => ({ SaveAsImageButton: ()
 vi.mock('recharts', () => ({ BarChart: () => null, Bar: () => null, XAxis: () => null, YAxis: () => null, CartesianGrid: () => null, Tooltip: () => null, Legend: () => null, ResponsiveContainer: () => null }));
 vi.mock('../src/pages/Reports/services/activityTargetsService', () => ({ fetchActivityTargets: mocks.targets, fetchDailyStatsForUsers: async () => [] }));
 vi.mock('../src/pages/Reports/services/reportsService', () => ({
-  fetchUserSubtreeIds: async () => ['u'], fetchCustomerRequestsReport: mocks.customers,
+  fetchUserSubtreeIds: async () => ['u'], fetchReportAssignments: async () => [], fetchReportAssignmentSubtree: async () => [], fetchUsersForAssignmentGroups: async () => ['u'], fetchCustomerRequestsReport: mocks.customers,
   fetchUsersInSubtree: async () => [], fetchPoliciesForOwners: async () => [], fetchPaymentsInRange: async () => [], fetchAllInstallmentsWithPolicy: async () => [], fetchAgentsForReport: async () => [], fetchSimplePaymentsInRange: async () => [], fetchUsersByRole: async () => [], fetchLeadersPerformance: async () => [], fetchInstallmentsDueInRange: async () => [], fetchSupervisoryPerformanceUsers: async () => [],
 }));
 vi.mock('../src/pages/Reports/components/PerformanceTrend', () => ({ PerformanceTrend: () => <div>اتجاه الأداء خلال آخر 6 شهور</div> }));
