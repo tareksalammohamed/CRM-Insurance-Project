@@ -1857,7 +1857,7 @@ export type Database = {
       }
       user_branch_roles: {
         Row: {
-          assignment_group_id: string | null
+          assignment_group_id: string
           assignment_name: string | null
           branch_id: string
           created_at: string | null
@@ -1874,7 +1874,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          assignment_group_id?: string | null
+          assignment_group_id?: string
           assignment_name?: string | null
           branch_id: string
           created_at?: string | null
@@ -1890,7 +1890,7 @@ export type Database = {
           valid_to_month?: string | null
         }
         Update: {
-          assignment_group_id?: string | null
+          assignment_group_id?: string
           assignment_name?: string | null
           branch_id?: string
           created_at?: string | null
