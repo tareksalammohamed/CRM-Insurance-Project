@@ -11,6 +11,7 @@ import { DashboardKPIs } from './components/DashboardKPIs';
 import { DashboardCharts } from './components/DashboardCharts';
 import { useAuth } from '../../hooks/useAuth';
 import { AdminDashboard } from '../AdminDashboard';
+import { ROLE_LABELS } from '../../lib/supabase';
 
 function OperationalDashboard() {
   const {
@@ -61,7 +62,7 @@ function OperationalDashboard() {
           <label htmlFor="dashboard-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label>
           <select id="dashboard-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}>
             <option value="all">كل الإدارات</option>
-            {assignments.map((assignment: any) => <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || assignment.role} — {assignment.branch?.name || 'بدون فرع'}</option>)}
+            {assignments.map((assignment: any) => { const sameLabel = assignments.filter((a: any) => (a.assignment_name || a.role) === (assignment.assignment_name || assignment.role) && a.branch_id === assignment.branch_id); const ordinal = sameLabel.findIndex((a: any) => a.assignment_group_id === assignment.assignment_group_id) + 1; return <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || ROLE_LABELS[assignment.role as keyof typeof ROLE_LABELS] || assignment.role}{sameLabel.length > 1 ? ` — تكليف ${ordinal}` : ''} — {assignment.branch?.name || 'بدون فرع'}</option>; })}
           </select>
         </div>
       )}

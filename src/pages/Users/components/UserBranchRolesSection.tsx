@@ -209,7 +209,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                     {r.is_primary && <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" />}
                   </p>
                   <p className="text-xs text-secondary-500">
-                    {ROLE_LABELS[r.role]} · {r.branch?.name} · المستهدف: {Number(r.target || 0).toLocaleString('ar-EG')} جنيه
+                    {r.assignment_name && r.assignment_name !== r.role ? `${r.assignment_name} · ` : ''}{ROLE_LABELS[r.role]} · {r.branch?.name} · المستهدف: {Number(r.target || 0).toLocaleString('ar-EG')} جنيه
                     {r.manager?.name ? ` · المدير: ${r.manager.name}` : ''}
                   </p>
                 </div>

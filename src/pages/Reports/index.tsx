@@ -337,7 +337,7 @@ export function Reports() {
   // الشهر الحالي)، مستقلة عن فلاتر الفترة الخاصة بباقي التقارير
   const loadCancellationsReport = async (assignmentGroupIds?: string[]) => {
     if (!user) return;
-    const summary = await loadCancellationSummary({ id: user.id, name: user.name, role: user.role }, currentBranchId);
+    const summary = await loadCancellationSummary({ id: user.id, name: user.name, role: user.role }, currentBranchId, assignmentGroupIds);
     const { data: reportData, chartData: chart } = computeCancellationsReport(summary);
     return { data: reportData, chartData: chart };
   };
@@ -406,7 +406,7 @@ export function Reports() {
 
   if (reportType === 'trend') return <div className="workspace-page space-y-5">
     <PageHeader title="اتجاه الأداء" subtitle="تطور الإنتاج والتحصيل عبر الشهور ضمن صلاحياتك والفرع المختار" />
-    {reportAssignments.length > 1 && <div className="card p-3 print:hidden"><label htmlFor="trend-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label><select id="trend-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}><option value="all">كل الإدارات</option>{reportAssignments.map((a: any) => <option key={a.assignment_group_id} value={a.assignment_group_id}>{a.assignment_name || a.role} — {a.branch?.name || 'بدون فرع'}</option>)}</select></div>}
+    {reportAssignments.length > 1 && <div className="card p-3 print:hidden"><label htmlFor="trend-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label><select id="trend-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}><option value="all">كل الإدارات</option>{reportAssignments.map((a: any) => { const sameLabel = reportAssignments.filter((x: any) => (x.assignment_name || x.role) === (a.assignment_name || a.role) && x.branch_id === a.branch_id); const ordinal = sameLabel.findIndex((x: any) => x.assignment_group_id === a.assignment_group_id) + 1; return <option key={a.assignment_group_id} value={a.assignment_group_id}>{a.assignment_name || ROLE_LABELS[a.role as keyof typeof ROLE_LABELS] || a.role}{sameLabel.length > 1 ? ` — تكليف ${ordinal}` : ''} — {a.branch?.name || 'بدون فرع'}</option>; })}</select></div>}
     <div className="card grid gap-4 sm:grid-cols-2 print:hidden">
       <ReportPicker value={reportType} onSelect={setReportType} groups={[
         { title: 'التقارير', options: mainReportButtons },
@@ -480,7 +480,7 @@ export function Reports() {
           <label htmlFor="report-assignment-filter" className="block text-sm font-semibold text-secondary-700 mb-2">عرض الإدارة</label>
           <select id="report-assignment-filter" className="input-field" value={selectedAssignmentId} onChange={(e) => setSelectedAssignmentId(e.target.value)}>
             <option value="all">كل الإدارات</option>
-            {reportAssignments.map((assignment: any) => <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || assignment.role} — {assignment.branch?.name || 'بدون فرع'}</option>)}
+            {reportAssignments.map((assignment: any) => { const sameLabel = reportAssignments.filter((a: any) => (a.assignment_name || a.role) === (assignment.assignment_name || assignment.role) && a.branch_id === assignment.branch_id); const ordinal = sameLabel.findIndex((a: any) => a.assignment_group_id === assignment.assignment_group_id) + 1; return <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>{assignment.assignment_name || ROLE_LABELS[assignment.role as keyof typeof ROLE_LABELS] || assignment.role}{sameLabel.length > 1 ? ` — تكليف ${ordinal}` : ''} — {assignment.branch?.name || 'بدون فرع'}</option>; })}
           </select>
         </div>
       )}
