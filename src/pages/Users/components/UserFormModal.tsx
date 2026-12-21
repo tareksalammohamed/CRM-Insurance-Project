@@ -20,13 +20,14 @@ interface UserFormModalProps {
   allowedRoles: UserRole[];
   // فروع المدير المختار — بيوصل غير فاضي بس لو المدير له أكثر من فرع (مشكلة 3)
   managerBranches: UserBranchRoleRow[];
+  managerAssignments: UserBranchRoleRow[];
   onSubmit: (data: UserFormData) => void;
   onClose: () => void;
 }
 
 export function UserFormModal({
   editingUser, saving, register, handleSubmit, errors,
-  selectedRole, allowedManagers, allowedRoles, managerBranches, onSubmit, onClose,
+  selectedRole, allowedManagers, allowedRoles, managerBranches, managerAssignments, onSubmit, onClose,
 }: UserFormModalProps) {
 
   // Escape للإغلاق + قفل تمرير الخلفية + إرجاع التركيز للعنصر المُستدعى
@@ -150,6 +151,21 @@ export function UserFormModal({
                 <p className="text-xs text-secondary-400 mt-1">
                   المدير المختار له أكثر من فرع، يجب تحديد فرع المستخدم الجديد صراحة
                 </p>
+              </div>
+            )}
+
+            {!editingUser && managerAssignments.length > 0 && (
+              <div className="form-group">
+                <label className="input-label">التبعية الإدارية *</label>
+                <select {...register('manager_assignment_group_id')} className="input-field">
+                  <option value="">اختر المراقبة العامة / التكليف التابع له</option>
+                  {managerAssignments.map((assignment) => (
+                    <option key={assignment.assignment_group_id} value={assignment.assignment_group_id}>
+                      {(assignment.assignment_name || ROLE_LABELS[assignment.role])} — {assignment.branch?.name || assignment.branch_id}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-secondary-400 mt-1">يتم اختيار التكليف نفسه، حتى لو كان للمراقب العام أكثر من تكليف داخل نفس الفرع.</p>
               </div>
             )}
 
