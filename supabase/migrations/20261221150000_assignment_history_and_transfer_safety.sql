@@ -278,11 +278,22 @@ BEGIN
   SELECT * INTO v_row FROM public.user_branch_roles
   WHERE id = p_assignment_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'التكليف غير موجود'; END IF;
-  IF v_row.valid_from_month > date_trunc('month', CURRENT_DATE)::date
-     OR (v_row.valid_to_month IS NOT NULL AND v_row.valid_to_month <= date_trunc('month', CURRENT_DATE)::date) THEN
-    RAISE EXCEPTION 'يمكن تعديل التكليف الساري حاليًا فقط؛ لا تعدّل السجل التاريخي أو المستقبلي';
+  IF v_row.valid_to_month IS NOT NULL
+     AND v_row.valid_to_month <= date_trunc('month', CURRENT_DATE)::date THEN
+    RAISE EXCEPTION 'لا يمكن تعديل سجل تاريخي مغلق';
   END IF;
   IF p_target IS NULL OR p_target < 0 THEN RAISE EXCEPTION 'المستهدف لا يمكن أن يكون سالبًا'; END IF;
+
+  -- Future assignments can be edited as scheduled rows without changing the
+  -- live users profile before their effective month.
+  IF v_row.valid_from_month > date_trunc('month', CURRENT_DATE)::date THEN
+    UPDATE public.user_branch_roles SET role = p_role, manager_id = p_manager_id,
+      manager_assignment_group_id = p_manager_assignment_group_id,
+      assignment_name = NULLIF(btrim(p_assignment_name), ''), target = p_target,
+      updated_at = now()
+    WHERE id = p_assignment_id;
+    RETURN;
+  END IF;
 
   IF v_row.is_primary THEN
     UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target

@@ -154,13 +154,16 @@ export interface UpdateUserBranchRoleInput {
 export async function updateUserBranchRole(id: string, input: UpdateUserBranchRoleInput): Promise<void> {
   if (input.role === undefined || input.target === undefined) throw new Error('بيانات تعديل التكليف غير مكتملة');
   const { data, error } = await supabase.from('user_branch_roles')
-    .select('assignment_group_id, manager_id, manager_assignment_group_id')
+    .select('assignment_group_id, manager_id, manager_assignment_group_id, valid_from_month, valid_to_month')
     .eq('id', id).single();
   if (error) throw error;
 
   let assignmentId = id;
-  if (input.managerId !== undefined && (input.managerId !== data.manager_id || (input.managerAssignmentGroupId ?? null) !== data.manager_assignment_group_id)) {
-    const d = new Date();
+  const d = new Date();
+  const currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  const isFutureAssignment = data.valid_from_month > currentMonth;
+  if (!isFutureAssignment && input.managerId !== undefined
+    && (input.managerId !== data.manager_id || (input.managerAssignmentGroupId ?? null) !== data.manager_assignment_group_id)) {
     const effectiveMonth = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString().slice(0, 10);
     const { data: transferredId, error: transferError } = await supabase.rpc('transfer_user_assignment_to_group', {
       p_assignment_group_id: data.assignment_group_id,

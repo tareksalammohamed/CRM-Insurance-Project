@@ -207,7 +207,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                     setEditManagerId(selected?.user_id || '');
                   }} className="input-field text-sm py-1">
                     <option value="">بدون مدير</option>
-                    {branchMembers.filter((x) => x.branch_id === r.branch_id && assignmentState(x) === 'active').map((x) => (
+                    {branchMembers.filter((x) => x.branch_id === r.branch_id && x.valid_from_month <= r.valid_from_month && (!x.valid_to_month || x.valid_to_month > r.valid_from_month)).map((x) => (
                       <option key={x.id} value={x.assignment_group_id}>{x.user?.name} — {x.assignment_name || ROLE_LABELS[x.role]}</option>
                     ))}
                   </select>
@@ -240,7 +240,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                   </>
                 ) : (
                   <>
-                    {assignmentState(r) === 'active' && (
+                    {assignmentState(r) !== 'history' && (
                       <button type="button" onClick={() => startEdit(r)} className="p-1.5 rounded-lg hover:bg-secondary-100 text-secondary-600">
                         <Pencil className="w-4 h-4" />
                       </button>

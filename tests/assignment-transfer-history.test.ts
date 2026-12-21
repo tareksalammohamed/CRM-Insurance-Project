@@ -34,6 +34,8 @@ it('routes manager changes through the historical transfer RPC and synchronises 
   expect(service).toContain("supabase.rpc('update_user_assignment'");
   expect(migration).toContain('UPDATE public.users SET role = p_role, manager_id = p_manager_id, target = p_target');
   expect(migration).toContain('manager_assignment_group_id = p_manager_assignment_group_id');
+  expect(migration).toContain('Future assignments can be edited as scheduled rows');
+  expect(service).toContain('isFutureAssignment');
 });
 
 it('shows current, future and historical assignments without hard-deleting history', () => {
