@@ -18,7 +18,7 @@ it('preserves stable assignment identity and monthly target when moving a report
 
 it('keeps customer, policy, installment, payment and document ownership attached to original records', () => {
   expect(migration).toContain('Stable assignment_group_id values remain attached to customers/policies');
-  expect(migration).not.toMatch(/UPDATE\\s+public\\.(customers|policies|installments|payments|customer_documents)\\s+SET\\s+(owner_id|customer_id|policy_id|assignment_group_id)/i);
+  expect(migration).not.toMatch(/UPDATE\s+public\\.(customers|policies|installments|payments|customer_documents)\s+SET\s+(owner_id|customer_id|policy_id|assignment_group_id)/i);
   expect(migration).toContain('assignment_group_id');
 });
 
