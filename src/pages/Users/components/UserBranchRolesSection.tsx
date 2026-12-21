@@ -311,7 +311,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             {transferringId === r.assignment_group_id && assignmentState(r) === 'active' && (
               <div className="mt-2 p-3 rounded-lg border border-primary-200 bg-primary-50/40 space-y-2">
                 <p className="text-sm font-semibold text-secondary-900">نقل {r.assignment_name || ROLE_LABELS[r.role]}</p>
-                <p className="text-xs text-secondary-600">سينتقل رئيس المجموعة وكل التكليفات التابعة له إلى الفرع الجديد. العملاء والوثائق والإصدارات والتحصيلات تظل مرتبطة بسجلاتها الأصلية، وتظهر في نطاق الفرع الجديد من شهر النقل. التقارير السابقة تظل على الفرع القديم.</p>
+                <p className="text-xs text-secondary-600">سينتقل هذا التكليف وجميع التكليفات التابعة له إلى الفرع الجديد. العملاء والوثائق والإصدارات والتحصيلات تظل مرتبطة بسجلاتها الأصلية، وتظهر في نطاق الفرع الجديد من شهر النقل. التقارير السابقة تظل على الفرع القديم.</p>
                 <label className="input-label text-xs">الفرع الجديد</label>
                 <select value={transferBranchId} onChange={(e) => { setTransferBranchId(e.target.value); setTransferManagerAssignmentGroupId(''); }} className="input-field text-sm">
                   <option value="">اختر الفرع الجديد</option>
