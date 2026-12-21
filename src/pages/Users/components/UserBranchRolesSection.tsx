@@ -43,6 +43,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   const [newManagerId, setNewManagerId] = useState('');
   const [newManagerAssignmentGroupId, setNewManagerAssignmentGroupId] = useState('');
   const [newAssignmentName, setNewAssignmentName] = useState('');
+  const [newTarget, setNewTarget] = useState('0');
   const [newValidFromMonth, setNewValidFromMonth] = useState(new Date().toISOString().slice(0, 7));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
   const [editManagerId, setEditManagerId] = useState('');
   const [editManagerAssignmentGroupId, setEditManagerAssignmentGroupId] = useState('');
   const [editAssignmentName, setEditAssignmentName] = useState('');
+  const [editTarget, setEditTarget] = useState('0');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // بيعتمد على userId ودور المُشاهد فقط — نفس اللي بيتقرا جوّاه، فالتحميل
@@ -95,12 +97,13 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         managerId: newManagerId || null,
         managerAssignmentGroupId: newManagerAssignmentGroupId || null,
         assignmentName: newAssignmentName,
+        target: Number(newTarget) || 0,
         validFromMonth: `${newValidFromMonth}-01`,
         isPrimary: roles.length === 0,
       });
       setShowAdd(false);
       setNewBranchId(''); setNewManagerId(''); setNewManagerAssignmentGroupId('');
-      setNewAssignmentName(''); setNewValidFromMonth(new Date().toISOString().slice(0, 7));
+      setNewAssignmentName(''); setNewTarget('0'); setNewValidFromMonth(new Date().toISOString().slice(0, 7));
       setNewRole(ADD_ROLE_OPTIONS[0]);
       await load();
     } catch (err: unknown) {
@@ -116,6 +119,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
     setEditManagerId(r.manager_id || '');
     setEditManagerAssignmentGroupId(r.manager_assignment_group_id || '');
     setEditAssignmentName(r.assignment_name || '');
+    setEditTarget(String(r.target ?? 0));
   };
 
   const handleSaveEdit = async (r: UserBranchRoleRow) => {
@@ -126,6 +130,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
         managerId: editManagerId || null,
         managerAssignmentGroupId: editManagerAssignmentGroupId || null,
         assignmentName: editAssignmentName,
+        target: Number(editTarget) || 0,
       });
       setEditingId(null);
       await load();
@@ -176,6 +181,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
               {editingId === r.id ? (
                 <div className="flex-1 grid grid-cols-2 gap-2">
                   <input value={editAssignmentName} onChange={(e) => setEditAssignmentName(e.target.value)} placeholder="اسم الوضع" className="input-field text-sm py-1" />
+                  <input type="number" min="0" step="0.01" value={editTarget} onChange={(e) => setEditTarget(e.target.value)} placeholder="المستهدف الشهري بالجنيه" className="input-field text-sm py-1" />
                   <select value={editRole} onChange={(e) => setEditRole(e.target.value as UserRole)} className="input-field text-sm py-1">
                     {/* لو ده وضعه الوحيد، ممكن يفضل وكيل/وكيل بريميوم عادي. لو
                         عنده أكتر من وضع، لازم نمنع وكيل/وكيل بريميوم هنا كمان
@@ -202,7 +208,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                     {r.is_primary && <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" />}
                   </p>
                   <p className="text-xs text-secondary-500">
-                    {ROLE_LABELS[r.role]} · {r.branch?.name}
+                    {ROLE_LABELS[r.role]} · {r.branch?.name} · المستهدف: {Number(r.target || 0).toLocaleString('ar-EG')} جنيه
                     {r.manager?.name ? ` · المدير: ${r.manager.name}` : ''}
                   </p>
                 </div>
@@ -247,6 +253,7 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
             {availableBranchesForNewRole.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
           <input value={newAssignmentName} onChange={(e) => setNewAssignmentName(e.target.value)} placeholder="اسم الوضع/المجموعة (مثال: مجموعة 2)" className="input-field text-sm" />
+          <div className="form-group"><label className="input-label text-xs">المستهدف الشهري لهذا الوضع (جنيه)</label><input type="number" min="0" step="0.01" value={newTarget} onChange={(e) => setNewTarget(e.target.value)} className="input-field text-sm" placeholder="0" /></div>
           <select value={newRole} onChange={(e) => setNewRole(e.target.value as UserRole)} className="input-field text-sm">
             {ADD_ROLE_OPTIONS.map((ro) => <option key={ro} value={ro}>{ROLE_LABELS[ro]}</option>)}
           </select>

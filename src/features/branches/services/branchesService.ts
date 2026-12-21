@@ -97,6 +97,7 @@ export interface AddUserBranchRoleInput {
   managerId: string | null;
   managerAssignmentGroupId?: string | null;
   assignmentName?: string | null;
+  target?: number;
   validFromMonth?: string;
   isPrimary?: boolean;
 }
@@ -109,6 +110,7 @@ export async function addUserBranchRole(input: AddUserBranchRoleInput): Promise<
     manager_id: input.managerId,
     manager_assignment_group_id: input.managerAssignmentGroupId ?? null,
     assignment_name: input.assignmentName?.trim() || null,
+    target: Math.max(0, Number(input.target) || 0),
     valid_from_month: input.validFromMonth || new Date().toISOString().slice(0, 10),
     is_primary: input.isPrimary ?? false,
   });
@@ -139,6 +141,7 @@ export interface UpdateUserBranchRoleInput {
   managerId?: string | null;
   managerAssignmentGroupId?: string | null;
   assignmentName?: string | null;
+  target?: number;
   validFromMonth?: string;
   isPrimary?: boolean;
 }
@@ -149,6 +152,7 @@ export async function updateUserBranchRole(id: string, input: UpdateUserBranchRo
   if (input.managerId !== undefined) updates.manager_id = input.managerId;
   if (input.managerAssignmentGroupId !== undefined) updates.manager_assignment_group_id = input.managerAssignmentGroupId;
   if (input.assignmentName !== undefined) updates.assignment_name = input.assignmentName?.trim() || null;
+  if (input.target !== undefined) updates.target = Math.max(0, Number(input.target) || 0);
   if (input.validFromMonth !== undefined) updates.valid_from_month = input.validFromMonth;
   if (input.isPrimary !== undefined) updates.is_primary = input.isPrimary;
   const { error } = await supabase.from('user_branch_roles').update(updates).eq('id', id);
