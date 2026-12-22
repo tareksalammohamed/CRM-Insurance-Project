@@ -2,11 +2,12 @@ import { createContext, useContext, useCallback, useEffect, useMemo, useState, R
 import { useAuth } from '../hooks/useAuth';
 import { fetchMyBranches, type MyBranchMembership } from './myBranches';
 import { filterVisibleMemberships } from './branchVisibility';
-import { getRoleLevel, type UserRole } from './supabase';
+import type { UserRole } from './supabase';
 
 function isCrossBranchByNature(role: UserRole | null): boolean {
-  if (!role) return false;
-  return getRoleLevel(role) <= 3;
+  // مدير التطوير يختار فرعًا تشغيليًا من الهيدر؛ يظل مدير النظام
+  // والمراقب العام على سلوك النطاق العابر للفروع كما هو.
+  return role === 'super_admin' || role === 'general_supervisor';
 }
 
 function sessionKey(userId: string): string {

@@ -7,6 +7,7 @@ interface PrintSetupModalProps {
   branchName: string;
   setBranchName: (name: string) => void;
   printBranches: Branch[];
+  showBranchSelector: boolean;
   printClosingDate: string;
   setPrintClosingDate: (date: string) => void;
   generalSupervisorOptions: { id: string; name: string }[];
@@ -24,6 +25,7 @@ export function PrintSetupModal({
   branchName,
   setBranchName,
   printBranches,
+  showBranchSelector,
   printClosingDate,
   setPrintClosingDate,
   generalSupervisorOptions,
@@ -65,20 +67,27 @@ export function PrintSetupModal({
           <div className="p-6">
             <h3 className="text-lg font-semibold text-secondary-900 mb-4 text-center">بيانات التقرير المطبوع</h3>
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-secondary-700 mb-1">اسم الفرع</label>
-                <select
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                  className="input-field w-full"
-                  autoFocus
-                >
-                  <option value="" disabled>اختر الفرع...</option>
-                  {printBranches.map((b) => (
-                    <option key={b.id} value={b.name}>{b.name}</option>
-                  ))}
-                </select>
-              </div>
+              {showBranchSelector ? (
+                <div>
+                  <label className="block text-sm font-medium text-secondary-700 mb-1">اسم الفرع</label>
+                  <select
+                    value={branchName}
+                    onChange={(e) => setBranchName(e.target.value)}
+                    className="input-field w-full"
+                    autoFocus
+                  >
+                    <option value="" disabled>اختر الفرع...</option>
+                    {printBranches.map((b) => (
+                      <option key={b.id} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-secondary-200 bg-secondary-50 px-3 py-2.5">
+                  <span className="block text-xs font-medium text-secondary-500 mb-1">الفرع المحدد من أعلى التطبيق</span>
+                  <span className="block text-sm font-semibold text-secondary-800">{branchName || 'لم يتم تحديد فرع'}</span>
+                </div>
+              )}
               {generalSupervisorOptions.length > 1 && (
                 <div>
                   <label className="block text-sm font-medium text-secondary-700 mb-1">اختر المراقبة العامة المراد طباعة تقريرها</label>
