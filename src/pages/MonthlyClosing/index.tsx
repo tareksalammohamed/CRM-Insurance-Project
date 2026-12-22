@@ -84,6 +84,7 @@ export function MonthlyClosing() {
   const [printSupervisors, setPrintSupervisors] = useState<SupervisorAgg[]>([]);
   const [printDetailRows, setPrintDetailRows]   = useState<PrintDetailRow[]>([]);
   const [printFormationUsers, setPrintFormationUsers] = useState<NewFormationUser[]>([]);
+  const [printGeneralSupervisors, setPrintGeneralSupervisors] = useState<{ id: string; name: string }[]>([]);
 
   // UI expand state
   const [expandedSupervisors, setExpandedSupervisors] = useState<Set<string>>(new Set());
@@ -249,6 +250,10 @@ export function MonthlyClosing() {
         generalSupervisorId: sv.generalSupervisorId ?? signer?.id,
         generalSupervisorName: sv.generalSupervisorName ?? signer?.name,
       }));
+      // الاختيار مبني على المراقبات العامة في نطاق الفرع، حتى لو لم تكن لها حركة هذا الشهر.
+      setPrintGeneralSupervisors(usersData
+        .filter((u) => (branchRoles.get(u.id)?.role ?? u.role) === 'general_supervisor')
+        .map((u) => ({ id: u.id, name: u.name })));
       setPrintSupervisors(printSupervisorsWithSigner);
       setPrintDetailRows(printSummary.printDetailRows);
       setPrintFormationUsers(formationUsers);
@@ -294,7 +299,7 @@ export function MonthlyClosing() {
   };
 
   const generalSupervisorOptions = (() => {
-    const options = new Map<string, string>();
+    const options = new Map<string, string>(printGeneralSupervisors.map((sv) => [sv.id, sv.name]));
     for (const sv of printSupervisors) if (sv.generalSupervisorId) options.set(sv.generalSupervisorId, sv.generalSupervisorName || sv.name);
     for (const row of printDetailRows) if (row.generalSupervisorId) options.set(row.generalSupervisorId, row.generalSupervisorName || options.get(row.generalSupervisorId) || 'مراقبة عامة');
     return Array.from(options, ([id, name]) => ({ id, name }));
