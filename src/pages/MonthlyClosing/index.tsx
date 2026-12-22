@@ -244,7 +244,7 @@ export function MonthlyClosing() {
       setLoadedKey(contextKey);
       setGrandProduction(screenSummary.grandProduction);
       setGrandCollection(screenSummary.grandCollection);
-      setSupervisors(screenSummary.supervisors);
+      // Screen rows are assigned after resolving general-supervisor scopes below.
       setDirectAgents(screenSummary.directAgents);
       const printSupervisorsWithSigner = printSummary.printSupervisors.map((sv) => ({
         ...sv,
@@ -258,9 +258,53 @@ export function MonthlyClosing() {
       if (user!.role === 'general_supervisor') {
         generalSupervisors.set(user!.id, { id: user!.id, name: user!.name });
       }
+      // The calculator's legacy supervisor rows flatten intermediate management
+      // levels. Rebuild only the screen rows per general supervisor, using the
+      // same calculator and the same authorized users/payments. Keep the original
+      // grand totals and the entire print calculation unchanged.
+      const generalIds = Array.from(generalSupervisors.keys());
+      const screenRows = generalIds.length > 1 || (generalIds.length === 1 && generalIds[0] !== user!.id)
+        ? (() => {
+            const rows: SupervisorSummary[] = [];
+            const seen = new Set<string>();
+            for (const id of generalIds) {
+              const general = usersById.get(id);
+              if (!general) continue;
+              const scoped = buildMonthlyClosingSummary(
+                { id, name: general.name, role: 'general_supervisor' },
+                screenUsersData, payments, currentBranchId, branchRoles,
+              );
+              for (const row of scoped.supervisors) {
+                if (!seen.has(row.supervisorId)) {
+                  seen.add(row.supervisorId);
+                  rows.push(row);
+                }
+              }
+            }
+            // Retain rows outside any general-supervisor subtree.
+            for (const row of screenSummary.supervisors) {
+              let id: string | null = row.supervisorId;
+              const visited = new Set<string>();
+              let hasGeneral = false;
+              while (id && !visited.has(id)) {
+                visited.add(id);
+                if (generalSupervisors.has(id)) { hasGeneral = true; break; }
+                const u = usersById.get(id);
+                if (!u) break;
+                id = branchRoles.has(id) ? branchRoles.get(id)!.manager_id : u.manager_id;
+              }
+              if (!hasGeneral && !seen.has(row.supervisorId)) {
+                seen.add(row.supervisorId);
+                rows.push(row);
+              }
+            }
+            return rows;
+          })()
+        : screenSummary.supervisors;
+      setSupervisors(screenRows);
       // Resolve each visible supervisor to the nearest general supervisor in this branch.
       const screenScopes = new Map<string, { id: string; name: string }>();
-      for (const sv of screenSummary.supervisors) {
+      for (const sv of screenRows) {
         let id: string | null = sv.supervisorId;
         const visited = new Set<string>();
         while (id && !visited.has(id)) {
