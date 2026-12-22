@@ -84,6 +84,7 @@ export function MonthlyClosing() {
   const [printSupervisors, setPrintSupervisors] = useState<SupervisorAgg[]>([]);
   const [printDetailRows, setPrintDetailRows]   = useState<PrintDetailRow[]>([]);
   const [printFormationUsers, setPrintFormationUsers] = useState<NewFormationUser[]>([]);
+  const [screenSupervisorScopes, setScreenSupervisorScopes] = useState<Map<string, { id: string; name: string }>>(new Map());
   const [printGeneralSupervisors, setPrintGeneralSupervisors] = useState<{ id: string; name: string }[]>([]);
 
   // UI expand state
@@ -257,6 +258,24 @@ export function MonthlyClosing() {
       if (user!.role === 'general_supervisor') {
         generalSupervisors.set(user!.id, { id: user!.id, name: user!.name });
       }
+      // Resolve each visible supervisor to the nearest general supervisor in this branch.
+      const screenScopes = new Map<string, { id: string; name: string }>();
+      for (const sv of screenSummary.supervisors) {
+        let id: string | null = sv.supervisorId;
+        const visited = new Set<string>();
+        while (id && !visited.has(id)) {
+          visited.add(id);
+          const candidate = usersById.get(id);
+          if (!candidate) break;
+          const role = branchRoles.get(id)?.role ?? candidate.role;
+          if (role === 'general_supervisor') {
+            screenScopes.set(sv.supervisorId, { id, name: candidate.name });
+            break;
+          }
+          id = branchRoles.has(id) ? branchRoles.get(id)!.manager_id : candidate.manager_id;
+        }
+      }
+      setScreenSupervisorScopes(screenScopes);
       setPrintGeneralSupervisors(Array.from(generalSupervisors.values()));
       setPrintSupervisors(printSupervisorsWithSigner);
       setPrintDetailRows(printSummary.printDetailRows);
@@ -481,7 +500,13 @@ export function MonthlyClosing() {
           {/* ── Supervisors Tree ── */}
           <div className="space-y-3 print:hidden">
 
-            {supervisors.map((sv) => (
+            {Array.from(new Map(supervisors.map((sv) => {
+              const scope = screenSupervisorScopes.get(sv.supervisorId);
+              return [scope?.id ?? "__unassigned__", scope?.name ?? "بدون مراقبة عامة"] as const;
+            }))).map(([scopeId, scopeName]) => (
+              <section key={scopeId} className="space-y-3">
+                <h3 className="text-base font-semibold text-primary-700 border-b border-secondary-200 pb-2">المراقبة العامة: {scopeName}</h3>
+            {supervisors.filter((sv) => (screenSupervisorScopes.get(sv.supervisorId)?.id ?? "__unassigned__") === scopeId).map((sv) => (
               <div key={sv.supervisorId} className="card p-0 overflow-hidden">
 
                 {/* Supervisor row */}
@@ -568,6 +593,9 @@ export function MonthlyClosing() {
                   </div>
                 )}
               </div>
+            ))}
+
+              </section>
             ))}
 
             {/* Direct agents under current user */}
