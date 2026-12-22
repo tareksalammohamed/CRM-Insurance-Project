@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { Ref, ReactNode } from 'react';
 import { ROLE_LABELS, type UserRole } from '../../../lib/supabase';
 import { useSettings } from '../../../hooks/useSettings';
 import type { SupervisorAgg, PrintDetailRow } from '../types';
@@ -810,7 +810,7 @@ export function PrintReport({
           name: '',
           rows: printDetailRows,
         }];
-        const detailPages: React.ReactNode[] = [];
+        const detailPages: ReactNode[] = [];
         let nextPageNumber = totalAggPages + 1;
         for (let scopeIndex = 0; scopeIndex < orderedScopes.length; scopeIndex += 1) {
           const scope = orderedScopes[scopeIndex];
