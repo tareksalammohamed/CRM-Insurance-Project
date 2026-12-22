@@ -262,6 +262,26 @@ export function MonthlyClosing() {
       // levels. Rebuild only the screen rows per general supervisor, using the
       // same calculator and the same authorized users/payments. Keep the original
       // grand totals and the entire print calculation unchanged.
+      // A general supervisor can manage other general supervisors. The
+      // parent is the report owner, not one of the selectable teams when
+      // subordinate general-supervisor teams exist. Resolve by branch
+      // hierarchy IDs (not names or the logged-in user's role).
+      const ancestorGeneralIds = new Set<string>();
+      for (const id of generalSupervisors.keys()) {
+        const visited = new Set<string>([id]);
+        let currentId: string | null = id;
+        while (currentId) {
+          const candidate = usersById.get(currentId);
+          if (!candidate) break;
+          const parentId = branchRoles.has(currentId)
+            ? branchRoles.get(currentId)!.manager_id : candidate.manager_id;
+          if (!parentId || visited.has(parentId)) break;
+          visited.add(parentId);
+          if (generalSupervisors.has(parentId)) ancestorGeneralIds.add(parentId);
+          currentId = parentId;
+        }
+      }
+      for (const id of ancestorGeneralIds) generalSupervisors.delete(id);
       const generalIds = Array.from(generalSupervisors.keys());
       const screenRows = generalIds.length > 1 || (generalIds.length === 1 && generalIds[0] !== user!.id)
         ? (() => {
@@ -383,8 +403,12 @@ export function MonthlyClosing() {
 
   const generalSupervisorOptions = (() => {
     const options = new Map<string, string>(printGeneralSupervisors.map((sv) => [sv.id, sv.name]));
-    for (const sv of printSupervisors) if (sv.generalSupervisorId) options.set(sv.generalSupervisorId, sv.generalSupervisorName || sv.name);
-    for (const row of printDetailRows) if (row.generalSupervisorId) options.set(row.generalSupervisorId, row.generalSupervisorName || options.get(row.generalSupervisorId) || 'مراقبة عامة');
+    // Do not reintroduce the parent general supervisor from historical
+    // detail rows when subordinate teams have already been identified.
+    if (options.size === 0) {
+      for (const sv of printSupervisors) if (sv.generalSupervisorId) options.set(sv.generalSupervisorId, sv.generalSupervisorName || sv.name);
+      for (const row of printDetailRows) if (row.generalSupervisorId) options.set(row.generalSupervisorId, row.generalSupervisorName || options.get(row.generalSupervisorId) || 'مراقبة عامة');
+    }
     return Array.from(options, ([id, name]) => ({ id, name }));
   })();
 
