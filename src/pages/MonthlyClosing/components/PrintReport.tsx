@@ -693,6 +693,7 @@ export function PrintReport({
                         </div>
                         <div className="pr-title">تقرير تقفيل الشهر</div>
                         <div className={`pr-section-tag ${meta.tagClass}`}>قسم: {meta.label}</div>
+                        {scopeLabel && <div className="pr-detail-meta-row">{scopeLabel}</div>}
                       </th>
                     </tr>
                     <tr className="pr-detail-meta-row">
