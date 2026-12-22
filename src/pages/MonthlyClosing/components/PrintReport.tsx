@@ -11,6 +11,7 @@ export interface NewFormationUser {
   name: string;
   role: UserRole;
   managerName?: string;
+  generalSupervisorId?: string;
 }
 
 // عدد صفوف عمليات السداد في كل صفحة مطبوعة. بنقسّم الصفوف يدويًا لمجموعات
@@ -168,7 +169,7 @@ function blockContext(block: PrintDetailEntry[]): {
 export function PrintReport({
   supervisorName, supervisorRoleLabel, monthLabel, closingDate, branchName,
   printSupervisors, printDetailRows, formationUsers, formationDate,
-  grandProduction, grandCollection, grandTotal,
+  grandProduction, grandCollection, grandTotal, selectedGeneralSupervisorId,
   containerRef,
 }: {
   supervisorName: string;
@@ -183,10 +184,18 @@ export function PrintReport({
   grandProduction: number;
   grandCollection: number;
   grandTotal: number;
+  selectedGeneralSupervisorId?: string;
   /** يمسك بعنصر التقرير نفسه عشان "حفظ كصورة" يقدر يصوّره كما هو */
   containerRef?: Ref<HTMLDivElement>;
 }) {
   const { branding } = useSettings();
+  const scopedPrintSupervisors = selectedGeneralSupervisorId ? printSupervisors.filter((sv) => sv.generalSupervisorId === selectedGeneralSupervisorId) : printSupervisors;
+  const scopedPrintDetailRows = selectedGeneralSupervisorId ? printDetailRows.filter((row) => row.generalSupervisorId === selectedGeneralSupervisorId) : printDetailRows;
+  const selectedGeneralSupervisor = scopedPrintSupervisors.find((sv) => sv.generalSupervisorId === selectedGeneralSupervisorId);
+  const scopedFormationUsers = selectedGeneralSupervisorId ? (formationUsers || []).filter((u) => u.generalSupervisorId === selectedGeneralSupervisorId) : (formationUsers || []);
+  const reportGrandProduction = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'new').reduce((sum, row) => sum + row.amount, 0) : grandProduction;
+  const reportGrandCollection = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'collection').reduce((sum, row) => sum + row.amount, 0) : grandCollection;
+  const reportGrandTotal = reportGrandProduction + reportGrandCollection;
 
   // صفحة التجميعات بقت دايمًا صفحة واحدة بس (مهما كان عدد المراقبين
   // العامين/المراقبين/رؤساء المجموعات)، فبنحسب هنا "مستوى تصغير" تلقائي
@@ -195,7 +204,7 @@ export function PrintReport({
   // تتقسم على أكتر من صفحة. كل مراقب بياخد صفين ثابتين (اسمه + صف
   // الإجمالي) بالإضافة لصف لكل رئيس مجموعة تابع له (أو صف واحد لو مفيش
   // رؤساء مجموعات، زي رسالة "لا توجد مجموعات").
-  const visibleSupervisors = printSupervisors.filter((sv) => !sv.isSelfReport);
+  const visibleSupervisors = scopedPrintSupervisors.filter((sv) => !sv.isSelfReport);
   const totalAggRows = visibleSupervisors.reduce(
     (sum, sv) => sum + 2 + Math.max(sv.groupLeaders.length, 1),
     0
@@ -208,8 +217,8 @@ export function PrintReport({
   // مذكرة "صرف فرق التنسيب" التلقائية: صفحة إضافية مستقلة لكل مراقب مستوفٍ
   // للشرطين (راجع RecommendationMemo.tsx) — بدون أي تأثير على أي حساب أو
   // صف موجود فى صفحة التجميعات نفسها.
-  const memoSupervisors = printSupervisors.filter(qualifiesForRecommendationMemo);
-  const selectedFormationUsers = formationUsers || [];
+  const memoSupervisors = scopedPrintSupervisors.filter(qualifiesForRecommendationMemo);
+  const selectedFormationUsers = scopedFormationUsers;
   // التشكيل وورقة فرق التنسيب تأتيان في نهاية ملف التقفيل، بعد صفحات التفاصيل.
   const totalAggPages = 1;
 
@@ -592,9 +601,9 @@ export function PrintReport({
         )}
 
         <div className="pr-grand-box">
-          <div className="row"><span>إجمالي {supervisorRoleLabel} — الإنتاج الجديد</span><span>{fmt(grandProduction)}</span></div>
-          <div className="row"><span>إجمالي {supervisorRoleLabel} — التحصيل</span><span>{fmt(grandCollection)}</span></div>
-          <div className="row total"><span>إجمالي {supervisorRoleLabel} — الإجمالي الكلي</span><span>{fmt(grandTotal)}</span></div>
+          <div className="row"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — الإنتاج الجديد</span><span>{fmt(reportGrandProduction)}</span></div>
+          <div className="row"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — التحصيل</span><span>{fmt(reportGrandCollection)}</span></div>
+          <div className="row total"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — الإجمالي الكلي</span><span>{fmt(reportGrandTotal)}</span></div>
         </div>
 
         <div className="pr-footer">
@@ -789,7 +798,7 @@ export function PrintReport({
         // صفحة التجميعات تظل صفحة واحدة مشتركة؛ أما التفاصيل فتبدأ لكل مراقبة عامة
         // في قسم مستقل، مع استمرار ترقيم الصفحات دون إعادة ضبطه.
         const scopeMap = new Map<string, { id: string; name: string; rows: PrintDetailRow[] }>();
-        for (const row of printDetailRows) {
+        for (const row of scopedPrintDetailRows) {
           const id = row.generalSupervisorId || '__unassigned__';
           if (!scopeMap.has(id)) {
             const summary = visibleSupervisors.find((sv) => sv.generalSupervisorId === id);
