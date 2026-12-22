@@ -72,6 +72,7 @@ export function MonthlyClosing() {
   const [branchName, setBranchName]       = useState('');
   const [printBranches, setPrintBranches] = useState<Branch[]>([]);
   const [printClosingDate, setPrintClosingDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [selectedGeneralSupervisorId, setSelectedGeneralSupervisorId] = useState('');
 
   // report data
   const [isClosed, setIsClosed]           = useState(false);
@@ -141,12 +142,19 @@ export function MonthlyClosing() {
         .filter((u) => firstWorkMonthByOwner.get(u.id) === monthStr)
         .map((u) => {
           const managerId = branchRoles.get(u.id)?.manager_id ?? u.manager_id;
-          return {
-            id: u.id,
-            name: u.name,
-            role: branchRoles.get(u.id)?.role ?? u.role,
-            managerName: managerId ? usersById.get(managerId)?.name : undefined,
-          };
+          const role = branchRoles.get(u.id)?.role ?? u.role;
+          let generalSupervisorId = role === 'general_supervisor' ? u.id : null;
+          let ancestorId = managerId;
+          let ancestorHops = 0;
+          while (!generalSupervisorId && ancestorId && ancestorHops < 8) {
+            const ancestor = usersById.get(ancestorId);
+            if (!ancestor) break;
+            const ancestorRole = branchRoles.get(ancestorId)?.role ?? ancestor.role;
+            if (ancestorRole === 'general_supervisor') generalSupervisorId = ancestor.id;
+            ancestorId = branchRoles.get(ancestorId)?.manager_id ?? ancestor.manager_id;
+            ancestorHops += 1;
+          }
+          return { id: u.id, name: u.name, role, managerName: managerId ? usersById.get(managerId)?.name : undefined, generalSupervisorId: generalSupervisorId ?? undefined };
         });
 
       // أصحاب شغل فعلي (إنتاج أو تحصيل) مسجل الشهر ده — بيتحسبوا فى إقفال
@@ -285,6 +293,13 @@ export function MonthlyClosing() {
     }
   };
 
+  const generalSupervisorOptions = (() => {
+    const options = new Map<string, string>();
+    for (const sv of printSupervisors) if (sv.generalSupervisorId) options.set(sv.generalSupervisorId, sv.generalSupervisorName || sv.name);
+    for (const row of printDetailRows) if (row.generalSupervisorId) options.set(row.generalSupervisorId, row.generalSupervisorName || options.get(row.generalSupervisorId) || 'مراقبة عامة');
+    return Array.from(options, ([id, name]) => ({ id, name }));
+  })();
+
   const handlePrintClick = () => {
     if (!ready) return;
     // نفتح مودال إدخال اسم الفرع وتاريخ التقفيل، ونجهّز تاريخ افتراضي
@@ -293,13 +308,14 @@ export function MonthlyClosing() {
       ? format(new Date(closingRecord.closed_at), 'yyyy-MM-dd')
       : format(new Date(), 'yyyy-MM-dd');
     setPrintClosingDate(defaultDate);
+    setSelectedGeneralSupervisorId(generalSupervisorOptions.length === 1 ? generalSupervisorOptions[0].id : '');
     const current = printBranches.find((b) => b.id === currentBranchId);
     if (current) setBranchName((prev) => prev || current.name);
     setShowPrintModal(true);
   };
 
   const handleConfirmPrint = () => {
-    if (!ready) return;
+    if (!ready || (generalSupervisorOptions.length > 1 && !selectedGeneralSupervisorId)) return;
     // التقرير المطبوع (PrintReport) موجود فعلاً دايمًا فى الصفحة (مخفي إلا
     // وقت الطباعة عبر class="hidden print:block")، وبياخد قيم الفرع/تاريخ
     // التقفيل الحالية مباشرة كـ props. فبنقفل مودال الإعداد بس، ونستدعي
@@ -633,6 +649,7 @@ export function MonthlyClosing() {
             branchName={branchName}
             printSupervisors={printSupervisors}
             printDetailRows={printDetailRows}
+            selectedGeneralSupervisorId={selectedGeneralSupervisorId}
             grandProduction={grandProduction}
             grandCollection={grandCollection}
             grandTotal={grandTotal}
@@ -651,6 +668,9 @@ export function MonthlyClosing() {
           printBranches={printBranches}
           printClosingDate={printClosingDate}
           setPrintClosingDate={setPrintClosingDate}
+          generalSupervisorOptions={generalSupervisorOptions}
+          selectedGeneralSupervisorId={selectedGeneralSupervisorId}
+          setSelectedGeneralSupervisorId={setSelectedGeneralSupervisorId}
           onClose={() => setShowPrintModal(false)}
           onConfirm={handleConfirmPrint}
           onSaveImage={handleSaveImage}
