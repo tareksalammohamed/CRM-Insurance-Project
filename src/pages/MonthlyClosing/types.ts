@@ -101,6 +101,9 @@ export interface SupervisorAgg {
 }
 
 export interface PrintDetailRow {
+  /** معرّف المراقبة العامة صاحبة العملية، للفصل الآمن في صفحات الطباعة. */
+  generalSupervisorId?: string;
+  generalSupervisorName?: string;
   supervisorName: string;
   // الدرجة الوظيفية الحقيقية لصاحب اسم "المراقب" فى الصف ده (مراقب / مراقب
   // عام / مدير تطوير...) — عشان التقرير المطبوع يوضّح اللقب الصحيح لكل واحد
