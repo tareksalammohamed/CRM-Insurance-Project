@@ -191,7 +191,12 @@ export function PrintReport({
   const { branding } = useSettings();
   const scopedPrintSupervisors = selectedGeneralSupervisorId ? printSupervisors.filter((sv) => sv.generalSupervisorId === selectedGeneralSupervisorId) : printSupervisors;
   const scopedPrintDetailRows = selectedGeneralSupervisorId ? printDetailRows.filter((row) => row.generalSupervisorId === selectedGeneralSupervisorId) : printDetailRows;
-  const selectedGeneralSupervisor = scopedPrintSupervisors.find((sv) => sv.generalSupervisorId === selectedGeneralSupervisorId);
+  // The aggregation rows describe individual supervisors, not the general
+  // supervisor. Resolve the report heading from the owning general supervisor.
+  const selectedGeneralSupervisorName =
+    scopedPrintSupervisors.find((sv) => sv.generalSupervisorId === selectedGeneralSupervisorId && sv.generalSupervisorName)?.generalSupervisorName
+    || scopedPrintDetailRows.find((row) => row.generalSupervisorId === selectedGeneralSupervisorId && row.generalSupervisorName)?.generalSupervisorName
+    || (supervisorRoleLabel === ROLE_LABELS.general_supervisor ? supervisorName : undefined);
   const scopedFormationUsers = selectedGeneralSupervisorId ? (formationUsers || []).filter((u) => u.generalSupervisorId === selectedGeneralSupervisorId) : (formationUsers || []);
   const reportGrandProduction = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'new').reduce((sum, row) => sum + row.amount, 0) : grandProduction;
   const reportGrandCollection = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'collection').reduce((sum, row) => sum + row.amount, 0) : grandCollection;
@@ -601,9 +606,9 @@ export function PrintReport({
         )}
 
         <div className="pr-grand-box">
-          <div className="row"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — الإنتاج الجديد</span><span>{fmt(reportGrandProduction)}</span></div>
-          <div className="row"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — التحصيل</span><span>{fmt(reportGrandCollection)}</span></div>
-          <div className="row total"><span>إجمالي {selectedGeneralSupervisor?.name || supervisorRoleLabel} — الإجمالي الكلي</span><span>{fmt(reportGrandTotal)}</span></div>
+          <div className="row"><span>إجمالي {selectedGeneralSupervisorName || supervisorRoleLabel} — الإنتاج الجديد</span><span>{fmt(reportGrandProduction)}</span></div>
+          <div className="row"><span>إجمالي {selectedGeneralSupervisorName || supervisorRoleLabel} — التحصيل</span><span>{fmt(reportGrandCollection)}</span></div>
+          <div className="row total"><span>إجمالي {selectedGeneralSupervisorName || supervisorRoleLabel} — الإجمالي الكلي</span><span>{fmt(reportGrandTotal)}</span></div>
         </div>
 
         <div className="pr-footer">
