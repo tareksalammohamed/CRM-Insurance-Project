@@ -88,7 +88,7 @@ export function PrintSetupModal({
                   <span className="block text-sm font-semibold text-secondary-800">{branchName || 'لم يتم تحديد فرع'}</span>
                 </div>
               )}
-              {generalSupervisorOptions.length > 1 && (
+              {generalSupervisorOptions.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-secondary-700 mb-1">اختر المراقبة العامة المراد طباعة تقريرها</label>
                   <select value={selectedGeneralSupervisorId} onChange={(e) => setSelectedGeneralSupervisorId(e.target.value)} className="input-field w-full">
