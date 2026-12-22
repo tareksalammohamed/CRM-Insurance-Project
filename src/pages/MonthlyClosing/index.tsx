@@ -321,7 +321,23 @@ export function MonthlyClosing() {
       }
       setScreenSupervisorScopes(screenScopes);
       setPrintGeneralSupervisors(Array.from(generalSupervisors.values()));
-      setPrintSupervisors(printSupervisorsWithSigner);
+      // The legacy print summary can contain one flattened row for a higher
+      // manager. Build each general supervisor's report from that supervisor's
+      // own subtree so selecting one never includes the other team's totals.
+      const scopedPrintRows = generalIds.length > 1 || (generalIds.length === 1 && generalIds[0] !== user!.id)
+        ? generalIds.flatMap((id) => {
+            const general = usersById.get(id);
+            if (!general) return [];
+            const scoped = buildMonthlyClosingSummary(
+              { id, name: general.name, role: 'general_supervisor' },
+              printUsersData, payments, currentBranchId, branchRoles,
+            );
+            return scoped.printSupervisors.map((row) => ({
+              ...row, generalSupervisorId: id, generalSupervisorName: general.name,
+            }));
+          })
+        : printSupervisorsWithSigner;
+      setPrintSupervisors(scopedPrintRows);
       setPrintDetailRows(printSummary.printDetailRows);
       setPrintFormationUsers(formationUsers);
 
