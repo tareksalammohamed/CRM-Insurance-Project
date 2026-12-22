@@ -9,6 +9,9 @@ interface PrintSetupModalProps {
   printBranches: Branch[];
   printClosingDate: string;
   setPrintClosingDate: (date: string) => void;
+  generalSupervisorOptions: { id: string; name: string }[];
+  selectedGeneralSupervisorId: string;
+  setSelectedGeneralSupervisorId: (id: string) => void;
   onClose: () => void;
   onConfirm: () => void;
   /** حفظ نفس التقرير كصور PNG بدل الطباعة (اختيارى) */
@@ -23,6 +26,9 @@ export function PrintSetupModal({
   printBranches,
   printClosingDate,
   setPrintClosingDate,
+  generalSupervisorOptions,
+  selectedGeneralSupervisorId,
+  setSelectedGeneralSupervisorId,
   onClose,
   onConfirm,
   onSaveImage,
@@ -32,7 +38,7 @@ export function PrintSetupModal({
   // Escape للإغلاق + قفل تمرير الخلفية + إرجاع التركيز للعنصر المُستدعى
   useDialogBehavior(savingImage ? undefined : onClose);
 
-  const disabled = !branchName.trim() || !printClosingDate || savingImage;
+  const disabled = !branchName.trim() || !printClosingDate || savingImage || (generalSupervisorOptions.length > 1 && !selectedGeneralSupervisorId);
 
   return (
     /*
@@ -73,6 +79,15 @@ export function PrintSetupModal({
                   ))}
                 </select>
               </div>
+              {generalSupervisorOptions.length > 1 && (
+                <div>
+                  <label className="block text-sm font-medium text-secondary-700 mb-1">اختر المراقبة العامة المراد طباعة تقريرها</label>
+                  <select value={selectedGeneralSupervisorId} onChange={(e) => setSelectedGeneralSupervisorId(e.target.value)} className="input-field w-full">
+                    <option value="">اختر المراقبة العامة...</option>
+                    {generalSupervisorOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-secondary-700 mb-1">تاريخ التقفيل</label>
                 <input
