@@ -251,9 +251,13 @@ export function MonthlyClosing() {
         generalSupervisorName: sv.generalSupervisorName ?? signer?.name,
       }));
       // الاختيار مبني على المراقبات العامة في نطاق الفرع، حتى لو لم تكن لها حركة هذا الشهر.
-      setPrintGeneralSupervisors(usersData
+      const generalSupervisors = new Map(usersData
         .filter((u) => (branchRoles.get(u.id)?.role ?? u.role) === 'general_supervisor')
-        .map((u) => ({ id: u.id, name: u.name })));
+        .map((u) => [u.id, { id: u.id, name: u.name }]));
+      if (user!.role === 'general_supervisor') {
+        generalSupervisors.set(user!.id, { id: user!.id, name: user!.name });
+      }
+      setPrintGeneralSupervisors(Array.from(generalSupervisors.values()));
       setPrintSupervisors(printSupervisorsWithSigner);
       setPrintDetailRows(printSummary.printDetailRows);
       setPrintFormationUsers(formationUsers);
