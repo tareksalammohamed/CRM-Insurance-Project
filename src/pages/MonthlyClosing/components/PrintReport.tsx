@@ -195,7 +195,7 @@ export function PrintReport({
   const scopedFormationUsers = selectedGeneralSupervisorId ? (formationUsers || []).filter((u) => u.generalSupervisorId === selectedGeneralSupervisorId) : (formationUsers || []);
   const reportGrandProduction = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'new').reduce((sum, row) => sum + row.amount, 0) : grandProduction;
   const reportGrandCollection = selectedGeneralSupervisorId ? scopedPrintDetailRows.filter((row) => row.type === 'collection').reduce((sum, row) => sum + row.amount, 0) : grandCollection;
-  const reportGrandTotal = reportGrandProduction + reportGrandCollection;
+  const reportGrandTotal = selectedGeneralSupervisorId ? reportGrandProduction + reportGrandCollection : grandTotal;
 
   // صفحة التجميعات بقت دايمًا صفحة واحدة بس (مهما كان عدد المراقبين
   // العامين/المراقبين/رؤساء المجموعات)، فبنحسب هنا "مستوى تصغير" تلقائي
