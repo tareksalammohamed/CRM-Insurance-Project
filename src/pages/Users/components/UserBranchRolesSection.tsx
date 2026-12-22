@@ -296,8 +296,8 @@ export function UserBranchRolesSection({ userId }: { userId: string }) {
                       </button>
                     )}
                     {assignmentState(r) === 'active' && (
-                      <button type="button" onClick={() => { setTransferringId(transferringId === r.assignment_group_id ? null : r.assignment_group_id); setTransferManagerAssignmentGroupId(''); setTransferBranchId(r.branch_id); setTransferError(null); }} title="نقل إداري" className="btn btn-primary btn-sm whitespace-nowrap">
-                        نقل إداري
+                      <button type="button" onClick={() => { setTransferringId(transferringId === r.assignment_group_id ? null : r.assignment_group_id); setTransferManagerAssignmentGroupId(''); setTransferBranchId(r.branch_id); setTransferError(null); }} title="نقل بين الإدارات" className="btn btn-primary btn-sm whitespace-nowrap">
+                        نقل بين الإدارات
                       </button>
                     )}
                     {assignmentState(r) === 'active' && !r.is_primary && (
