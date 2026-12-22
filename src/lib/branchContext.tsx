@@ -2,12 +2,15 @@ import { createContext, useContext, useCallback, useEffect, useMemo, useState, R
 import { useAuth } from '../hooks/useAuth';
 import { fetchMyBranches, type MyBranchMembership } from './myBranches';
 import { filterVisibleMemberships } from './branchVisibility';
-import type { UserRole } from './supabase';
+import { getRoleLevel, type UserRole } from './supabase';
 
 function isCrossBranchByNature(role: UserRole | null): boolean {
-  // مدير التطوير يختار فرعًا تشغيليًا من الهيدر؛ يظل مدير النظام
-  // والمراقب العام على سلوك النطاق العابر للفروع كما هو.
-  return role === 'super_admin' || role === 'general_supervisor';
+  if (!role) return false;
+  // مدير التطوير والمراقب العام يحددان الفرع أولًا من محدد الفروع
+  // أعلى التطبيق، ثم تُحمّل بيانات التقفيل داخل هذا الفرع فقط.
+  if (role === 'development_manager' || role === 'general_supervisor') return false;
+  // الحفاظ على سلوك كل الأدوار العليا الأخرى كما كان قبل التعديل.
+  return getRoleLevel(role) <= 3;
 }
 
 function sessionKey(userId: string): string {
