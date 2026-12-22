@@ -39,7 +39,7 @@ import { useNotify } from '../../lib/notify';
 export function MonthlyClosing() {
   const { user } = useAuth();
   const notify = useNotify();
-  const { currentBranchId } = useBranchContext();
+  const { currentBranchId, branches: branchMemberships } = useBranchContext();
   const printRef = useRef<HTMLDivElement>(null);
   // عنصر التقرير المطبوع نفسه — بيتصوّر كما هو عند "حفظ كصورة"
   const printReportRef = useRef<HTMLDivElement>(null);
@@ -309,8 +309,13 @@ export function MonthlyClosing() {
       : format(new Date(), 'yyyy-MM-dd');
     setPrintClosingDate(defaultDate);
     setSelectedGeneralSupervisorId(generalSupervisorOptions.length === 1 ? generalSupervisorOptions[0].id : '');
+    const selectedMembership = branchMemberships.find((membership) => membership.branchId === currentBranchId);
     const current = printBranches.find((b) => b.id === currentBranchId);
-    if (current) setBranchName((prev) => prev || current.name);
+    if (currentBranchId) {
+      setBranchName(selectedMembership?.branchName || current?.name || '');
+    } else if (current) {
+      setBranchName((prev) => prev || current.name);
+    }
     setShowPrintModal(true);
   };
 
@@ -666,6 +671,7 @@ export function MonthlyClosing() {
           branchName={branchName}
           setBranchName={setBranchName}
           printBranches={printBranches}
+          showBranchSelector={!currentBranchId}
           printClosingDate={printClosingDate}
           setPrintClosingDate={setPrintClosingDate}
           generalSupervisorOptions={generalSupervisorOptions}
