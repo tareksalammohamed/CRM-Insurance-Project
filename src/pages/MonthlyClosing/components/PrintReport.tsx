@@ -801,11 +801,23 @@ export function PrintReport({
           scopeMap.get(id)!.rows.push(row);
         }
         const scopes = Array.from(scopeMap.values());
+        // ترتيب المراقبات العامة يطابق ترتيب التجميعات الإدارية، وليس ترتيب
+        // أسماء المشرفين أو العملاء داخل تفاصيل العمليات.
+        const scopeOrder = Array.from(new Set(
+          visibleSupervisors
+            .map((sv) => sv.generalSupervisorId)
+            .filter((id): id is string => Boolean(id)),
+        ));
+        const scopesById = new Map(scopes.map((scope) => [scope.id, scope]));
+        const scopesInAdminOrder = [
+          ...scopeOrder.map((id) => scopesById.get(id)).filter((scope): scope is NonNullable<typeof scope> => Boolean(scope)),
+          ...scopes.filter((scope) => !scopeOrder.includes(scope.id)),
+        ];
         // لو البيانات القديمة لا تحتوي معرّف مراقبة عامة، نحافظ على التقرير
         // القديم بالكامل بدل إسقاط أي عملية أو تغيير إجمالياتها.
         const useGeneralSupervisorScopes = scopes.some((scope) => scope.id !== '__unassigned__')
           && scopes.every((scope) => scope.id !== '__unassigned__');
-        const orderedScopes = useGeneralSupervisorScopes ? scopes : [{
+        const orderedScopes = useGeneralSupervisorScopes ? scopesInAdminOrder : [{
           id: '__all__',
           name: '',
           rows: printDetailRows,
