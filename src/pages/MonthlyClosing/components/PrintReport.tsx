@@ -810,7 +810,7 @@ export function PrintReport({
         ));
         const scopesById = new Map(scopes.map((scope) => [scope.id, scope]));
         const scopesInAdminOrder = [
-          ...scopeOrder.map((id) => scopesById.get(id)).filter((scope): scope is NonNullable<typeof scope> => Boolean(scope)),
+          ...scopeOrder.map((id) => scopesById.get(id)).filter((scope): scope is { id: string; name: string; rows: PrintDetailRow[] } => Boolean(scope)),
           ...scopes.filter((scope) => !scopeOrder.includes(scope.id)),
         ];
         // لو البيانات القديمة لا تحتوي معرّف مراقبة عامة، نحافظ على التقرير
