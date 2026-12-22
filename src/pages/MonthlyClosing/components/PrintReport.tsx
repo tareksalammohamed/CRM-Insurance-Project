@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { Ref, ReactNode } from 'react';
 import { ROLE_LABELS, type UserRole } from '../../../lib/supabase';
 import { useSettings } from '../../../hooks/useSettings';
 import type { SupervisorAgg, PrintDetailRow } from '../types';
@@ -631,14 +631,14 @@ export function PrintReport({
           },
         };
 
-        function renderSection(rows: PrintDetailRow[], sectionKey: SectionKey, sectionTotal: number, startPageNumber: number) {
+        function renderSection(rows: PrintDetailRow[], sectionKey: SectionKey, sectionTotal: number, startPageNumber: number, scopeLabel = '', sectionInstanceKey = sectionKey) {
           const meta = SECTION_META[sectionKey];
           const detailGroups = buildDetailGroups(rows);
           const detailPages = paginateDetailGroups(detailGroups, DETAIL_ROWS_PER_PAGE);
 
           if (detailPages.length === 0) {
             return [(
-              <div className="pr-page-break pr-detail-page" key={`${sectionKey}-empty`}>
+              <div className="pr-page-break pr-detail-page" key={`${sectionInstanceKey}-empty`}>
                 <table className={`pr-detail-table ${meta.tableClass}`}>
                   <thead>
                     <tr className="pr-detail-title-row">
@@ -648,6 +648,7 @@ export function PrintReport({
                         </div>
                         <div className="pr-title">تقرير تقفيل الشهر</div>
                         <div className={`pr-section-tag ${meta.tagClass}`}>قسم: {meta.label}</div>
+                        {scopeLabel && <div className="pr-detail-meta-row">{scopeLabel}</div>}
                       </th>
                     </tr>
                     <tr className="pr-detail-meta-row">
@@ -682,7 +683,7 @@ export function PrintReport({
             let lastSupervisor = '';
             let lastGroupLeader = '';
             return (
-              <div className="pr-page-break pr-detail-page" key={`${sectionKey}-${pageIdx}`}>
+              <div className="pr-page-break pr-detail-page" key={`${sectionInstanceKey}-${pageIdx}`}>
                 <table className={`pr-detail-table ${meta.tableClass}`}>
                   <thead>
                     <tr className="pr-detail-title-row">
@@ -692,6 +693,7 @@ export function PrintReport({
                         </div>
                         <div className="pr-title">تقرير تقفيل الشهر</div>
                         <div className={`pr-section-tag ${meta.tagClass}`}>قسم: {meta.label}</div>
+                        {scopeLabel && <div className="pr-detail-meta-row">{scopeLabel}</div>}
                       </th>
                     </tr>
                     <tr className="pr-detail-meta-row">
@@ -783,18 +785,75 @@ export function PrintReport({
           });
         }
 
-        const newRows = printDetailRows.filter((r) => r.type === 'new');
-        const collectionRows = printDetailRows.filter((r) => r.type === 'collection');
-        const newPages = renderSection(newRows, 'new', grandProduction, totalAggPages + 1);
-        const collectionPages = renderSection(collectionRows, 'collection', grandCollection, totalAggPages + newPages.length + 1);
+        // تقسيم تفاصيل العمليات على مستوى المراقبة العامة أولاً، ثم نوع العملية.
+        // صفحة التجميعات تظل صفحة واحدة مشتركة؛ أما التفاصيل فتبدأ لكل مراقبة عامة
+        // في قسم مستقل، مع استمرار ترقيم الصفحات دون إعادة ضبطه.
+        const scopeMap = new Map<string, { id: string; name: string; rows: PrintDetailRow[] }>();
+        for (const row of printDetailRows) {
+          const id = row.generalSupervisorId || '__unassigned__';
+          if (!scopeMap.has(id)) {
+            const summary = visibleSupervisors.find((sv) => sv.generalSupervisorId === id);
+            scopeMap.set(id, {
+              id,
+              name: row.generalSupervisorName || summary?.generalSupervisorName || '',
+              rows: [],
+            });
+          }
+          scopeMap.get(id)!.rows.push(row);
+        }
+        const scopes = Array.from(scopeMap.values());
+        // ترتيب المراقبات العامة يطابق ترتيب التجميعات الإدارية، وليس ترتيب
+        // أسماء المشرفين أو العملاء داخل تفاصيل العمليات.
+        const scopeOrder = Array.from(new Set(
+          visibleSupervisors
+            .map((sv) => sv.generalSupervisorId)
+            .filter((id): id is string => Boolean(id)),
+        ));
+        const scopesById = new Map(scopes.map((scope) => [scope.id, scope]));
+        const scopesInAdminOrder = [
+          ...scopeOrder.map((id) => scopesById.get(id)).filter((scope): scope is { id: string; name: string; rows: PrintDetailRow[] } => Boolean(scope)),
+          ...scopes.filter((scope) => !scopeOrder.includes(scope.id)),
+        ];
+        // لو البيانات القديمة لا تحتوي معرّف مراقبة عامة، نحافظ على التقرير
+        // القديم بالكامل بدل إسقاط أي عملية أو تغيير إجمالياتها.
+        const useGeneralSupervisorScopes = scopes.some((scope) => scope.id !== '__unassigned__')
+          && scopes.every((scope) => scope.id !== '__unassigned__');
+        const orderedScopes = useGeneralSupervisorScopes ? scopesInAdminOrder : [{
+          id: '__all__',
+          name: '',
+          rows: printDetailRows,
+        }];
+        const detailPages: ReactNode[] = [];
+        let nextPageNumber = totalAggPages + 1;
+        for (let scopeIndex = 0; scopeIndex < orderedScopes.length; scopeIndex += 1) {
+          const scope = orderedScopes[scopeIndex];
+          const scopeLabel = useGeneralSupervisorScopes
+            ? `المراقبة العامة رقم ${scopeIndex + 1} — ${scope.name || 'غير محدد'}`
+            : '';
+          const scopeNewRows = scope.rows.filter((row) => row.type === 'new');
+          const scopeCollectionRows = scope.rows.filter((row) => row.type === 'collection');
+          const scopeProduction = scopeNewRows.reduce((sum, row) => sum + row.amount, 0);
+          const scopeCollection = scopeCollectionRows.reduce((sum, row) => sum + row.amount, 0);
+          const newPages = renderSection(
+            scopeNewRows, 'new', scopeProduction, nextPageNumber,
+            scopeLabel, `${scope.id}-new`,
+          );
+          detailPages.push(...newPages);
+          nextPageNumber += newPages.length;
+          const collectionPages = renderSection(
+            scopeCollectionRows, 'collection', scopeCollection, nextPageNumber,
+            scopeLabel, `${scope.id}-collection`,
+          );
+          detailPages.push(...collectionPages);
+          nextPageNumber += collectionPages.length;
+        }
 
-        const detailPageCount = newPages.length + collectionPages.length;
+        const detailPageCount = detailPages.length;
         const formationPage = 2 + detailPageCount;
         const memoStartPage = formationPage + (selectedFormationUsers.length > 0 ? 1 : 0);
 
         return <>
-          {newPages}
-          {collectionPages}
+          {detailPages}
           {selectedFormationUsers.length > 0 && (
             <div className="pr-formation-page">
               <div className="pr-company">

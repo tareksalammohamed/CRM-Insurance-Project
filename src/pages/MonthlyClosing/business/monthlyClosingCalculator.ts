@@ -459,7 +459,9 @@ export function buildMonthlyClosingSummary(
     }), { production: 0, collection: 0, total: 0 });
 
     const target = Number(sup?.target || 0);
-    const generalSupervisor = findGeneralSupervisor(supId);
+    const generalSupervisor = supRole === 'general_supervisor'
+      ? { id: supId, name: sup?.name ?? '' }
+      : findGeneralSupervisor(supId);
 
     return {
       id: supId, name: nameOverride ?? sup?.name ?? '', role: supRole,
@@ -717,10 +719,27 @@ export function buildMonthlyClosingSummary(
     };
   };
 
+  // المراقبة العامة المالكة للعملية: نبدأ بصاحب الوثيقة نفسه (قد يكون مراقبًا عامًا يحقق إنتاجًا شخصيًا)، ثم نصعد في التسلسل الإداري. الربط بالمعرّف وليس الاسم يمنع خلط الأسماء المتشابهة.
+  const findOwningGeneralSupervisor = (ownerId: string): { id: string; name: string } | undefined => {
+    let cur: string | null = ownerId;
+    let hops = 0;
+    while (cur && hops < 9) {
+      const candidate = usersMap.get(cur);
+      if (!candidate) return undefined;
+      if (roleOf(cur) === 'general_supervisor') return { id: cur, name: candidate.name };
+      cur = managerOf(cur);
+      hops += 1;
+    }
+    return undefined;
+  };
+
   const detailRows: PrintDetailRow[] = payments.map((p) => {
     const ownerId = p.installment.policy.owner_id;
     const { supervisorName, supervisorRole, groupLeaderName, agentName, groupLevelNote, groupLevelIsOwner } = resolveHierarchyNames(ownerId);
+    const generalSupervisor = findOwningGeneralSupervisor(ownerId);
     return {
+      generalSupervisorId: generalSupervisor?.id,
+      generalSupervisorName: generalSupervisor?.name,
       supervisorName,
       supervisorRole,
       groupLeaderName,
