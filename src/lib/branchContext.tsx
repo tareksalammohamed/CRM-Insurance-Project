@@ -109,7 +109,7 @@ export function BranchProvider({ children }: { children: ReactNode }) {
   const value = useMemo<BranchContextValue>(
     () => ({
       branches,
-      hasMultipleBranches: branches.length > 1,
+      hasMultipleBranches: new Set(branches.map((b) => b.branchId)).size > 1,
       loading,
       currentBranchId,
       currentAssignmentId,
