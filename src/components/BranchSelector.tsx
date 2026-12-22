@@ -12,7 +12,7 @@ export function BranchSelector() {
     branches, hasMultipleBranches, currentAssignmentId, currentBranchId,
     setCurrentAssignmentId, setCurrentBranchId,
   } = useBranchContext();
-  const isDevelopmentManager = user?.role === 'development_manager';
+  const isBranchScopedTopRole = user?.role === 'development_manager' || user?.role === 'general_supervisor';
   const uniqueBranches = Array.from(
     new Map(branches.map((membership) => [membership.branchId, membership])).values(),
   );
@@ -29,21 +29,21 @@ export function BranchSelector() {
 
   if (!hasMultipleBranches) return null;
 
-  const current = isDevelopmentManager
+  const current = isBranchScopedTopRole
     ? uniqueBranches.find((b) => b.branchId === currentBranchId)
     : branches.find((b) => b.assignmentId === currentAssignmentId);
-  const options = isDevelopmentManager ? uniqueBranches : branches;
+  const options = isBranchScopedTopRole ? uniqueBranches : branches;
 
   return (
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(!open)}
         className="flex min-h-11 items-center gap-1.5 rounded-xl border border-secondary-200 bg-white px-2.5 md:px-3 transition-colors hover:bg-secondary-50"
-        aria-label={isDevelopmentManager ? 'اختيار الفرع' : 'اختيار الوضع الوظيفي'}
+        aria-label={isBranchScopedTopRole ? 'اختيار الفرع' : 'اختيار الوضع الوظيفي'}
       >
         <Building2 className="w-[18px] h-[18px] text-primary-600 flex-shrink-0" />
         <span className="hidden md:inline text-[13px] font-bold text-secondary-800 truncate max-w-[10rem]">
-          {isDevelopmentManager
+          {isBranchScopedTopRole
             ? (current?.branchName || 'اختر الفرع')
             : (current?.assignmentName || current?.branchName || 'اختر الوضع الوظيفي')}
         </span>
@@ -54,14 +54,14 @@ export function BranchSelector() {
         <div className="dropdown-menu min-w-[15rem] max-w-[calc(100vw-1.5rem)] left-0 right-auto">
           <div className="px-3.5 py-2 mb-1 border-b border-secondary-200">
             <span className="text-[11px] font-bold text-secondary-500">
-              {isDevelopmentManager ? 'الفرع الحالي' : 'الوضع الوظيفي الحالي'}
+              {isBranchScopedTopRole ? 'الفرع الحالي' : 'الوضع الوظيفي الحالي'}
             </span>
           </div>
           {options.map((b) => (
             <button
-              key={isDevelopmentManager ? b.branchId : b.assignmentId}
+              key={isBranchScopedTopRole ? b.branchId : b.assignmentId}
               onClick={() => {
-                if (isDevelopmentManager) setCurrentBranchId(b.branchId);
+                if (isBranchScopedTopRole) setCurrentBranchId(b.branchId);
                 else setCurrentAssignmentId(b.assignmentId);
                 setOpen(false);
               }}
@@ -69,15 +69,15 @@ export function BranchSelector() {
             >
               <span className="flex flex-col items-start min-w-0 text-right">
                 <span className="text-[13px] font-bold text-secondary-900 truncate">
-                  {isDevelopmentManager ? b.branchName : (b.assignmentName || b.branchName)}
+                  {isBranchScopedTopRole ? b.branchName : (b.assignmentName || b.branchName)}
                 </span>
-                {!isDevelopmentManager && (
+                {!isBranchScopedTopRole && (
                   <span className="text-[11px] font-semibold text-secondary-500">
                     {b.branchName} · {ROLE_LABELS[b.role]}
                   </span>
                 )}
               </span>
-              {(isDevelopmentManager ? b.branchId === currentBranchId : b.assignmentId === currentAssignmentId)
+              {(isBranchScopedTopRole ? b.branchId === currentBranchId : b.assignmentId === currentAssignmentId)
                 && <Check className="w-4 h-4 text-primary-600 flex-shrink-0" />}
             </button>
           ))}
