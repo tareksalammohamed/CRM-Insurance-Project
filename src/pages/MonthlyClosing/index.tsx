@@ -272,8 +272,10 @@ export function MonthlyClosing() {
         const ownerScopes = new Map<string, { id: string; name: string }>();
         for (const assignment of assignments) {
           const owner = usersById.get(assignment.ownerId) ?? user!;
-          const name = assignment.name && assignment.name !== 'general_supervisor'
+          const baseName = assignment.name && assignment.name !== 'general_supervisor'
             ? assignment.name : owner.name + ' — المراقبة العامة';
+          const sameNames = assignments.filter(a => (a.name && a.name !== 'general_supervisor' ? a.name : (usersById.get(a.ownerId)?.name ?? '') + ' — المراقبة العامة') === baseName);
+          const name = sameNames.length > 1 ? `${baseName} (${sameNames.findIndex(a => a.id === assignment.id) + 1})` : baseName;
           const scope = { id: assignment.id, name };
           options.push(scope);
           const roleMap = new Map(assignment.rows.map(r => [r.user_id, { role: r.role, manager_id: r.manager_id }]));
@@ -281,7 +283,7 @@ export function MonthlyClosing() {
           const scopedUsers = printUsersData.filter(u => memberIds.has(u.id));
           const scopedScreenUsers = screenUsersData.filter(u => memberIds.has(u.id));
           const scopedPayments = payments.filter(p => memberIds.has(p.installment.policy.owner_id));
-          for (const id of memberIds) if (id !== user!.id) ownerScopes.set(id, scope);
+          for (const id of memberIds) if (id !== owner.id) ownerScopes.set(id, scope);
           const ref = { id: owner.id, name: owner.name, role: 'general_supervisor' as const };
           const screen = buildMonthlyClosingSummary(ref, scopedScreenUsers, scopedPayments, currentBranchId, roleMap);
           const report = buildMonthlyClosingSummary(ref, scopedUsers, scopedPayments, currentBranchId, roleMap);
