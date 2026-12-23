@@ -172,7 +172,8 @@ export async function fetchGeneralSupervisorAssignments(userId: string, branchId
   const { data, error } = await supabase.from('user_branch_roles')
     .select('assignment_group_id, assignment_name')
     .eq('user_id', userId).eq('branch_id', branchId).eq('role', 'general_supervisor')
-    .lte('valid_from_month', month).or('valid_to_month.is.null,valid_to_month.gt.' + month);
+    .lte('valid_from_month', month).or('valid_to_month.is.null,valid_to_month.gt.' + month)
+    .order('valid_from_month', { ascending: true }).order('assignment_group_id');
   if (error) throw error;
   const assignments = (data || []) as { assignment_group_id: string; assignment_name: string | null }[];
   if (assignments.length < 2) return [];
