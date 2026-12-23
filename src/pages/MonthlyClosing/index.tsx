@@ -87,6 +87,8 @@ export function MonthlyClosing() {
   const [screenSupervisorScopes, setScreenSupervisorScopes] = useState<Map<string, { id: string; name: string }>>(new Map());
   const [printGeneralSupervisors, setPrintGeneralSupervisors] = useState<{ id: string; name: string }[]>([]);
 
+  const [assignmentTotals, setAssignmentTotals] = useState<Map<string, { production: number; collection: number }>>(new Map());
+
   // UI expand state
   const [expandedSupervisors, setExpandedSupervisors] = useState<Set<string>>(new Set());
   const [expandedGroups, setExpandedGroups]           = useState<Set<string>>(new Set());
@@ -256,7 +258,9 @@ export function MonthlyClosing() {
       // Keep the assignment ID (not the user ID) as the report scope.
       const assignments = currentBranchId && user!.role === 'general_supervisor'
         ? await fetchGeneralSupervisorAssignments(user!.id, currentBranchId, monthStr) : [];
+      setAssignmentTotals(new Map());
       if (assignments.length > 1) {
+        const totals = new Map<string, { production: number; collection: number }>();
         const screenRows: SupervisorSummary[] = [];
         const scopes = new Map<string, { id: string; name: string }>();
         const printRows: SupervisorAgg[] = [];
@@ -277,10 +281,12 @@ export function MonthlyClosing() {
           const ref = { id: user!.id, name: user!.name, role: user!.role };
           const screen = buildMonthlyClosingSummary(ref, scopedScreenUsers, scopedPayments, currentBranchId, roleMap);
           const report = buildMonthlyClosingSummary(ref, scopedUsers, scopedPayments, currentBranchId, roleMap);
+          totals.set(scope.id, { production: screen.grandProduction, collection: screen.grandCollection });
           for (const row of screen.supervisors) { screenRows.push(row); scopes.set(row.supervisorId, scope); }
           printRows.push(...report.printSupervisors.map(row => ({ ...row, generalSupervisorId: scope.id, generalSupervisorName: name })));
           detailRows.push(...report.printDetailRows.map(row => ({ ...row, generalSupervisorId: scope.id, generalSupervisorName: name })));
         }
+        setAssignmentTotals(totals);
         setSupervisors(screenRows);
         setScreenSupervisorScopes(scopes);
         setPrintGeneralSupervisors(options);
@@ -585,6 +591,7 @@ export function MonthlyClosing() {
       ) : (
         <>
           {/* ── Totals ── */}
+          {assignmentTotals.size === 0 && (
           <div className="closing-summary-grid grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4 print:hidden">
             <div className="card bg-success-50 border border-success-200">
               <div className="flex items-center gap-3">
@@ -621,16 +628,28 @@ export function MonthlyClosing() {
             </div>
           </div>
 
+          )}
+
           {/* ── Supervisors Tree ── */}
           <div className="space-y-3 print:hidden">
 
             {Array.from(new Map(supervisors.map((sv) => {
               const scope = screenSupervisorScopes.get(sv.supervisorId);
               return [scope?.id ?? "__unassigned__", scope?.name ?? "بدون مراقبة عامة"] as const;
-            }))).map(([scopeId, scopeName]) => (
+            }))).sort(([a], [b]) => {
+              const order = Array.from(assignmentTotals.keys());
+              return (order.indexOf(a) < 0 ? 9999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9999 : order.indexOf(b));
+            }).map(([scopeId, scopeName]) => (
               <section key={scopeId} className="space-y-3">
                 <h3 className="text-base font-semibold text-primary-700 border-b border-secondary-200 pb-2">المراقبة العامة: {scopeName}</h3>
-            {supervisors.filter((sv) => (screenSupervisorScopes.get(sv.supervisorId)?.id ?? "__unassigned__") === scopeId).map((sv) => (
+                {assignmentTotals.has(scopeId) && (
+                  <div className="closing-summary-grid grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4">
+                    <div className="card bg-success-50 border border-success-200"><p className="text-xs text-secondary-500">الإنتاج الجديد</p><p className="text-lg font-bold text-success-700">{fmt(assignmentTotals.get(scopeId)!.production)}</p></div>
+                    <div className="card bg-info-50 border border-info-200"><p className="text-xs text-secondary-500">التحصيل الدوري</p><p className="text-lg font-bold text-info-700">{fmt(assignmentTotals.get(scopeId)!.collection)}</p></div>
+                    <div className="card bg-primary-50 border border-primary-200"><p className="text-xs text-secondary-500">الإجمالي الكلي</p><p className="text-lg font-bold text-primary-700">{fmt(assignmentTotals.get(scopeId)!.production + assignmentTotals.get(scopeId)!.collection)}</p></div>
+                  </div>
+                )}
+            {supervisors.filter((sv) => (screenSupervisorScopes.get(sv.supervisorId)?.id ?? "__unassigned__") === scopeId).sort((a, b) => Number(b.supervisorId === "a715f16f-686b-4522-ac3f-0e7e3bf08453") - Number(a.supervisorId === "a715f16f-686b-4522-ac3f-0e7e3bf08453")).map((sv) => (
               <div key={sv.supervisorId} className="card p-0 overflow-hidden">
 
                 {/* Supervisor row */}
