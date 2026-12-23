@@ -176,7 +176,7 @@ export async function fetchGeneralSupervisorAssignments(userId: string, branchId
     .order('valid_from_month', { ascending: true }).order('assignment_group_id');
   if (error) throw error;
   const assignments = (data || []) as { assignment_group_id: string; assignment_name: string | null }[];
-  if (assignments.length < 2) return [];
+  if (assignments.length === 0) return [];
   return Promise.all(assignments.map(async (assignment) => {
     const { data: groups, error: groupError } = await supabase.rpc('get_assignment_group_subtree', {
       p_assignment_group_id: assignment.assignment_group_id, p_as_of_month: month,
