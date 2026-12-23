@@ -27,7 +27,7 @@ import { ConfirmActionModal } from './components/ConfirmActionModal';
 import {
   fetchClosingRecord, fetchUserSubtreeIds, fetchUsersByIds, fetchBranchRoleMap,
   fetchMonthPayments, filterPaymentsByOwnerIds, fetchFirstWorkMonthByOwnerIds, closeMonth, openMonth,
-  fetchBranchesForUserIds,
+  fetchBranchesForUserIds, fetchGeneralSupervisorAssignments,
 } from './services/monthlyClosingService';
 import type { Branch } from '../../features/branches/types';
 import { buildMonthlyClosingSummary } from './business/monthlyClosingCalculator';
@@ -252,6 +252,45 @@ export function MonthlyClosing() {
         generalSupervisorName: sv.generalSupervisorName ?? signer?.name,
       }));
       // الاختيار مبني على المراقبات العامة في نطاق الفرع، حتى لو لم تكن لها حركة هذا الشهر.
+      // One person may own multiple independent assignments in the same branch.
+      // Keep the assignment ID (not the user ID) as the report scope.
+      const assignments = currentBranchId && user!.role === 'general_supervisor'
+        ? await fetchGeneralSupervisorAssignments(user!.id, currentBranchId, monthStr) : [];
+      if (assignments.length > 1) {
+        const screenRows: SupervisorSummary[] = [];
+        const scopes = new Map<string, { id: string; name: string }>();
+        const printRows: SupervisorAgg[] = [];
+        const detailRows: PrintDetailRow[] = [];
+        const options: { id: string; name: string }[] = [];
+        const ownerScopes = new Map<string, { id: string; name: string }>();
+        for (const assignment of assignments) {
+          const name = assignment.name && assignment.name !== 'general_supervisor'
+            ? assignment.name : user!.name + ' — المراقبة العامة ١';
+          const scope = { id: assignment.id, name };
+          options.push(scope);
+          const roleMap = new Map(assignment.rows.map(r => [r.user_id, { role: r.role, manager_id: r.manager_id }]));
+          const memberIds = new Set(roleMap.keys());
+          const scopedUsers = printUsersData.filter(u => memberIds.has(u.id));
+          const scopedScreenUsers = screenUsersData.filter(u => memberIds.has(u.id));
+          const scopedPayments = payments.filter(p => memberIds.has(p.installment.policy.owner_id));
+          for (const id of memberIds) if (id !== user!.id) ownerScopes.set(id, scope);
+          const ref = { id: user!.id, name: user!.name, role: user!.role };
+          const screen = buildMonthlyClosingSummary(ref, scopedScreenUsers, scopedPayments, currentBranchId, roleMap);
+          const report = buildMonthlyClosingSummary(ref, scopedUsers, scopedPayments, currentBranchId, roleMap);
+          for (const row of screen.supervisors) { screenRows.push(row); scopes.set(row.supervisorId, scope); }
+          printRows.push(...report.printSupervisors.map(row => ({ ...row, generalSupervisorId: scope.id, generalSupervisorName: name })));
+          detailRows.push(...report.printDetailRows.map(row => ({ ...row, generalSupervisorId: scope.id, generalSupervisorName: name })));
+        }
+        setSupervisors(screenRows);
+        setScreenSupervisorScopes(scopes);
+        setPrintGeneralSupervisors(options);
+        setPrintSupervisors(printRows);
+        setPrintDetailRows(detailRows);
+        setPrintFormationUsers(formationUsers.map(row => {
+          const scope = ownerScopes.get(row.id);
+          return scope ? { ...row, generalSupervisorId: scope.id } : row;
+        }));
+      } else {
       const generalSupervisors = new Map(usersData
         .filter((u) => (branchRoles.get(u.id)?.role ?? u.role) === 'general_supervisor')
         .map((u) => [u.id, { id: u.id, name: u.name }]));
@@ -360,6 +399,7 @@ export function MonthlyClosing() {
       setPrintSupervisors(scopedPrintRows);
       setPrintDetailRows(printSummary.printDetailRows);
       setPrintFormationUsers(formationUsers);
+      }
 
     } catch (err) {
       console.error('Error loading monthly closing data:', err);

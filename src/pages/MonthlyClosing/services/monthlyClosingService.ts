@@ -166,3 +166,28 @@ export async function openMonth(monthStr: string, userId: string) {
   if (error) throw error;
   await supabase.rpc('log_activity', { p_action: 'month_open', p_entity_type: 'monthly_closing' });
 }
+
+/** Separate administrative assignments of the same general supervisor. */
+export async function fetchGeneralSupervisorAssignments(userId: string, branchId: string, month: string) {
+  const { data, error } = await supabase.from('user_branch_roles')
+    .select('assignment_group_id, assignment_name')
+    .eq('user_id', userId).eq('branch_id', branchId).eq('role', 'general_supervisor')
+    .lte('valid_from_month', month).or('valid_to_month.is.null,valid_to_month.gt.' + month);
+  if (error) throw error;
+  const assignments = (data || []) as { assignment_group_id: string; assignment_name: string | null }[];
+  if (assignments.length < 2) return [];
+  return Promise.all(assignments.map(async (assignment) => {
+    const { data: groups, error: groupError } = await supabase.rpc('get_assignment_group_subtree', {
+      p_assignment_group_id: assignment.assignment_group_id, p_as_of_month: month,
+    });
+    if (groupError) throw groupError;
+    const groupIds = (groups || []) as string[];
+    if (!groupIds.length) throw new Error('تعذر تحديد نطاق المراقبة العامة');
+    const rows = await fetchAllRows((from, to) => supabase.from('user_branch_roles')
+      .select('user_id, role, manager_id, assignment_group_id', { count: 'exact' })
+      .in('assignment_group_id', groupIds).lte('valid_from_month', month)
+      .or('valid_to_month.is.null,valid_to_month.gt.' + month).order('id').range(from, to));
+    return { id: assignment.assignment_group_id, name: assignment.assignment_name,
+      rows: rows as { user_id: string; role: import('../../../lib/supabase').UserRole; manager_id: string | null; assignment_group_id: string }[] };
+  }));
+}
