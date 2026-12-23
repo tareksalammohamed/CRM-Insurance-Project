@@ -636,7 +636,7 @@ export function MonthlyClosing() {
             {Array.from(new Map(supervisors.map((sv) => {
               const scope = screenSupervisorScopes.get(sv.supervisorId);
               return [scope?.id ?? "__unassigned__", scope?.name ?? "بدون مراقبة عامة"] as const;
-            }))).sort(([a], [b]) => {
+            }))).concat(printGeneralSupervisors.filter(s => assignmentTotals.has(s.id) && !supervisors.some(v => screenSupervisorScopes.get(v.supervisorId)?.id === s.id)).map(s => [s.id, s.name] as [string, string])).sort(([a], [b]) => {
               const order = Array.from(assignmentTotals.keys());
               return (order.indexOf(a) < 0 ? 9999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9999 : order.indexOf(b));
             }).map(([scopeId, scopeName]) => (
