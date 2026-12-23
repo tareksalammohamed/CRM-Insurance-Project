@@ -1,7 +1,7 @@
 import { OperationalMonthNotice, OperationalMonthHint } from '../../features/closingExtensions/OperationalMonthNotice';
 import { DownloadFormationModal } from '../OrgFormation/DownloadFormationModal';
-import { FormationPreviewModal } from '../OrgFormation/FormationPreviewModal';
-import { buildOrgChart } from '../OrgFormation/orgChartBuilder';
+import { AssignmentFormationPreview } from '../OrgFormation/AssignmentFormationPreview';
+import { useBranchContext } from '../../lib/branchContext';
 import { useOrgStructure } from './hooks/useOrgStructure';
 import { AccessDenied } from './components/AccessDenied';
 import { OrgHeader } from './components/OrgHeader';
@@ -18,6 +18,7 @@ export type { RosterUser } from './types';
 
 // ─── component ────────────────────────────────────────────
 export function OrgStructure() {
+  const { currentBranchId } = useBranchContext();
   const {
     operationalMonth,
     user,
@@ -119,8 +120,11 @@ export function OrgStructure() {
     )}
 
     {formationPreview && (
-      <FormationPreviewModal
-        heads={buildOrgChart(user!.id, roster, childrenMap)}
+      <AssignmentFormationPreview
+        rootId={user!.id}
+        branchId={currentBranchId}
+        roster={roster}
+        childrenMap={childrenMap}
         branchName={formationPreview.branchName}
         asOfDate={formationPreview.asOfDate}
         onClose={() => setFormationPreview(null)}
