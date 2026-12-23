@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Building2, Check, ChevronDown } from 'lucide-react';
 import { useBranchContext } from '../lib/branchContext';
 import { ROLE_LABELS } from '../lib/supabase';
@@ -18,10 +19,11 @@ export function BranchSelector() {
   );
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
@@ -50,8 +52,8 @@ export function BranchSelector() {
         <ChevronDown className="w-3.5 h-3.5 text-secondary-400 flex-shrink-0" />
       </button>
 
-      {open && (
-        <div className="dropdown-menu min-w-[15rem] max-w-[calc(100vw-1.5rem)] left-0 right-auto">
+      {open && createPortal(
+        <div ref={menuRef} dir="rtl" className="fixed z-[1000] top-20 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80 max-h-[65vh] overflow-y-auto rounded-xl border border-secondary-200 bg-white shadow-xl p-2">
           <div className="px-3.5 py-2 mb-1 border-b border-secondary-200">
             <span className="text-[11px] font-bold text-secondary-500">
               {isBranchScopedTopRole ? 'الفرع الحالي' : 'الوضع الوظيفي الحالي'}
@@ -81,7 +83,7 @@ export function BranchSelector() {
                 && <Check className="w-4 h-4 text-primary-600 flex-shrink-0" />}
             </button>
           ))}
-        </div>
+        </div>, document.body
       )}
     </div>
   );

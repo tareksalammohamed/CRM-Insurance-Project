@@ -256,10 +256,13 @@ export function MonthlyClosing() {
       // الاختيار مبني على المراقبات العامة في نطاق الفرع، حتى لو لم تكن لها حركة هذا الشهر.
       // One person may own multiple independent assignments in the same branch.
       // Keep the assignment ID (not the user ID) as the report scope.
-      const assignments = currentBranchId && user!.role === 'general_supervisor'
-        ? await fetchGeneralSupervisorAssignments(user!.id, currentBranchId, monthStr) : [];
+      const assignmentOwners = user!.role === 'general_supervisor' ? [user!.id]
+        : user!.role === 'development_manager' ? usersData.filter(u => (branchRoles.get(u.id)?.role ?? u.role) === 'general_supervisor').map(u => u.id) : [];
+      const assignments = currentBranchId ? (await Promise.all(assignmentOwners.map(async ownerId =>
+        (await fetchGeneralSupervisorAssignments(ownerId, currentBranchId, monthStr)).map(a => ({ ...a, ownerId }))
+      ))).flat() : [];
       setAssignmentTotals(new Map());
-      if (assignments.length > 1) {
+      if (assignments.length > 1 || (user!.role === 'development_manager' && assignments.length > 0)) {
         const totals = new Map<string, { production: number; collection: number }>();
         const screenRows: SupervisorSummary[] = [];
         const scopes = new Map<string, { id: string; name: string }>();
@@ -268,8 +271,11 @@ export function MonthlyClosing() {
         const options: { id: string; name: string }[] = [];
         const ownerScopes = new Map<string, { id: string; name: string }>();
         for (const assignment of assignments) {
-          const name = assignment.name && assignment.name !== 'general_supervisor'
-            ? assignment.name : user!.name + ' — المراقبة العامة ١';
+          const owner = usersById.get(assignment.ownerId) ?? user!;
+          const baseName = assignment.name && assignment.name !== 'general_supervisor'
+            ? assignment.name : owner.name + ' — المراقبة العامة';
+          const sameNames = assignments.filter(a => (a.name && a.name !== 'general_supervisor' ? a.name : (usersById.get(a.ownerId)?.name ?? '') + ' — المراقبة العامة') === baseName);
+          const name = sameNames.length > 1 ? `${baseName} (${sameNames.findIndex(a => a.id === assignment.id) + 1})` : baseName;
           const scope = { id: assignment.id, name };
           options.push(scope);
           const roleMap = new Map(assignment.rows.map(r => [r.user_id, { role: r.role, manager_id: r.manager_id }]));
@@ -277,8 +283,8 @@ export function MonthlyClosing() {
           const scopedUsers = printUsersData.filter(u => memberIds.has(u.id));
           const scopedScreenUsers = screenUsersData.filter(u => memberIds.has(u.id));
           const scopedPayments = payments.filter(p => memberIds.has(p.installment.policy.owner_id));
-          for (const id of memberIds) if (id !== user!.id) ownerScopes.set(id, scope);
-          const ref = { id: user!.id, name: user!.name, role: user!.role };
+          for (const id of memberIds) if (id !== owner.id) ownerScopes.set(id, scope);
+          const ref = { id: owner.id, name: owner.name, role: 'general_supervisor' as const };
           const screen = buildMonthlyClosingSummary(ref, scopedScreenUsers, scopedPayments, currentBranchId, roleMap);
           const report = buildMonthlyClosingSummary(ref, scopedUsers, scopedPayments, currentBranchId, roleMap);
           totals.set(scope.id, { production: screen.grandProduction, collection: screen.grandCollection });
