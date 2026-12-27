@@ -223,11 +223,11 @@ export function MonthlyClosing() {
       while (signerId && signerHops < 8) {
         const candidate = knownPrintUsers.get(signerId);
         if (!candidate) break;
-        if (candidate.role === 'general_supervisor') {
+        if ((branchRoles.get(candidate.id)?.role ?? candidate.role) === 'general_supervisor') {
           signer = candidate;
           break;
         }
-        signerId = candidate.manager_id;
+        signerId = branchRoles.has(candidate.id) ? branchRoles.get(candidate.id)!.manager_id : candidate.manager_id;
         signerHops += 1;
       }
 
@@ -388,6 +388,12 @@ export function MonthlyClosing() {
             break;
           }
           id = branchRoles.has(id) ? branchRoles.get(id)!.manager_id : candidate.manager_id;
+        }
+        // The logged-in supervisor's parent is outside the authorized subtree.
+        // Resolve its label from the already fetched manager chain, not from the
+        // report's restricted usersMap. Never expand the payment scope.
+        if (!screenScopes.has(sv.supervisorId) && signer && user!.role === 'supervisor') {
+          screenScopes.set(sv.supervisorId, { id: signer.id, name: signer.name });
         }
       }
       setScreenSupervisorScopes(screenScopes);
@@ -641,13 +647,13 @@ export function MonthlyClosing() {
 
             {Array.from(new Map(supervisors.map((sv) => {
               const scope = screenSupervisorScopes.get(sv.supervisorId);
-              return [scope?.id ?? "__unassigned__", scope?.name ?? "بدون مراقبة عامة"] as const;
+              return [scope?.id ?? "__unassigned__", scope?.name ?? ""] as const;
             }))).concat(printGeneralSupervisors.filter(s => assignmentTotals.has(s.id) && !supervisors.some(v => screenSupervisorScopes.get(v.supervisorId)?.id === s.id)).map(s => [s.id, s.name] as [string, string])).sort(([a], [b]) => {
               const order = Array.from(assignmentTotals.keys());
               return (order.indexOf(a) < 0 ? 9999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9999 : order.indexOf(b));
             }).map(([scopeId, scopeName]) => (
               <section key={scopeId} className="space-y-3">
-                <h3 className="text-base font-semibold text-primary-700 border-b border-secondary-200 pb-2">المراقبة العامة: {scopeName}</h3>
+                {user?.role !== 'supervisor' && scopeName && <h3 className="text-base font-semibold text-primary-700 border-b border-secondary-200 pb-2">المراقبة العامة: {scopeName}</h3>}
                 {assignmentTotals.has(scopeId) && (
                   <div className="closing-summary-grid grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4">
                     <div className="card bg-success-50 border border-success-200"><p className="text-xs text-secondary-500">الإنتاج الجديد</p><p className="text-lg font-bold text-success-700">{fmt(assignmentTotals.get(scopeId)!.production)}</p></div>
