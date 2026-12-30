@@ -26,6 +26,7 @@ export const policySchema = z.object({
   // فرعية ليها رقمها الخاص جوه split_chunks بدل ده (راجع superRefine تحت)
   policy_number: z.string(),
   customer_id: z.string().min(1, 'العميل مطلوب'),
+  assignment_group_id: z.string().optional(),
   policy_type: z.enum(['quadruple', 'protection_investment', 'mixed', 'installments', 'pension_peace']),
   start_date: z.string().min(1, 'تاريخ البداية مطلوب'),
   payment_method: z.enum(['monthly', 'quarterly', 'semi_annual', 'annual']),
