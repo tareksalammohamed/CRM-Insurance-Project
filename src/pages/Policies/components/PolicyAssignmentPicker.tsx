@@ -26,8 +26,7 @@ export function PolicyAssignmentPicker({ ownerId, setValue }: {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [ownerId, setValue]);
-  if (loading) return <p className="input-hint">جارٍ تحميل الإدارات...</p>;
-  if (error) return <p className="input-error" role="alert">{error}</p>;
+  if (loading || error) return <div><p className={error ? "input-error" : "input-hint"} role="status">{error || "جارٍ تحميل الإدارات..."}</p><select aria-label="الإدارة" className="input-field" required value="" onChange={() => {}}><option value="">انتظر تحميل الإدارات</option></select></div>;
   if (options.length <= 1) return null;
   return <div className="form-group">
     <label className="input-label" htmlFor="pf-assignment">الإدارة التابعة لها الوثيقة *</label>
