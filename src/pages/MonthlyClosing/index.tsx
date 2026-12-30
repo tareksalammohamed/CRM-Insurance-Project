@@ -270,6 +270,26 @@ export function MonthlyClosing() {
         const detailRows: PrintDetailRow[] = [];
         const options: { id: string; name: string }[] = [];
         const ownerScopes = new Map<string, { id: string; name: string }>();
+        // A person can belong to more than one administration. Attribute each
+        // payment by its policy's immutable assignment, not by owner ID alone.
+        const assignmentByGroup = new Map<string, string>();
+        const assignmentsByOwner = new Map<string, string[]>();
+        for (const a of assignments) {
+          assignmentByGroup.set(a.id, a.id);
+          for (const row of a.rows) {
+            assignmentByGroup.set(row.assignment_group_id, a.id);
+            const list = assignmentsByOwner.get(row.user_id) ?? [];
+            if (!list.includes(a.id)) list.push(a.id);
+            assignmentsByOwner.set(row.user_id, list);
+          }
+        }
+        const paymentScope = (p: typeof payments[number]): string | undefined => {
+          const policy = p.installment.policy as typeof p.installment.policy & { assignment_group_id?: string | null };
+          if (policy.assignment_group_id) return assignmentByGroup.get(policy.assignment_group_id);
+          const candidates = assignmentsByOwner.get(policy.owner_id) ?? [];
+          // Legacy rows without a snapshot must never be counted twice.
+          return candidates.length === 1 ? candidates[0] : undefined;
+        };
         for (const assignment of assignments) {
           const owner = usersById.get(assignment.ownerId) ?? user!;
           const baseName = assignment.name && assignment.name !== 'general_supervisor'
@@ -282,7 +302,7 @@ export function MonthlyClosing() {
           const memberIds = new Set(roleMap.keys());
           const scopedUsers = printUsersData.filter(u => memberIds.has(u.id));
           const scopedScreenUsers = screenUsersData.filter(u => memberIds.has(u.id));
-          const scopedPayments = payments.filter(p => memberIds.has(p.installment.policy.owner_id));
+          const scopedPayments = payments.filter(p => memberIds.has(p.installment.policy.owner_id) && paymentScope(p) === assignment.id);
           for (const id of memberIds) if (id !== owner.id) ownerScopes.set(id, scope);
           const ref = { id: owner.id, name: owner.name, role: 'general_supervisor' as const };
           const screen = buildMonthlyClosingSummary(ref, scopedScreenUsers, scopedPayments, currentBranchId, roleMap);
