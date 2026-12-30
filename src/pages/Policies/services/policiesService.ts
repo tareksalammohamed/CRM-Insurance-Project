@@ -474,6 +474,7 @@ export async function createPolicyGroup(
     p_sum_assured: data.sum_assured ?? null,
     p_notes: data.notes || null,
     p_owner_id: ownerId,
+    ...(data.assignment_group_id ? { p_assignment_group_id: data.assignment_group_id } : {}),
   });
 
   if (error) throw error;
