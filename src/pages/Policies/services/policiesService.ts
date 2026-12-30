@@ -407,13 +407,20 @@ export async function createPolicy(data: PolicyFormData, ownerId: string, create
 // الأقساط (generate_installments)، وتحديد الأقساط التاريخية كمسددة
 // (mark_historical_installments_paid)، وتسجيل النشاط، كل ده جوه معاملة واحدة
 // بدل ٣ نداءات منفصلة من الفرونت إند، ومحمية بمفتاح idempotency.
+export interface PolicyAssignmentOption { assignment_group_id: string; assignment_name: string; branch_id: string }
+export async function fetchPolicyAssignmentOptions(ownerId: string): Promise<PolicyAssignmentOption[]> {
+  const { data, error } = await supabase.rpc('policy_assignment_options', { p_owner_id: ownerId });
+  if (error) throw error;
+  return (data ?? []) as PolicyAssignmentOption[];
+}
+
 export async function createPolicyOnline(
   data: PolicyFormData,
   ownerId: string,
   operationId: string = crypto.randomUUID(),
 ): Promise<void> {
   const { isEditingPolicy, ...policyData } = data;
-  const { data: result, error } = await supabase.rpc('create_policy_op', {
+  const { data: result, error } = await supabase.rpc(policyData.assignment_group_id ? 'create_assigned_policy_op' : 'create_policy_op', {
     p_operation_id: operationId,
     p_policy_number: policyData.policy_number,
     p_customer_id: policyData.customer_id,
@@ -424,6 +431,7 @@ export async function createPolicyOnline(
     p_sum_assured: policyData.sum_assured ?? null,
     p_notes: policyData.notes || null,
     p_owner_id: ownerId,
+    ...(policyData.assignment_group_id ? { p_assignment_group_id: policyData.assignment_group_id } : {}),
   });
 
   if (error) throw error;
@@ -454,7 +462,7 @@ export async function createPolicyGroup(
   operationId: string = crypto.randomUUID(),
 ): Promise<{ policyGroupId: string; count: number }> {
   const chunks = data.split_chunks || [];
-  const { data: result, error } = await supabase.rpc('create_policy_group_op', {
+  const { data: result, error } = await supabase.rpc(data.assignment_group_id ? 'create_assigned_policy_group_op' : 'create_policy_group_op', {
     p_operation_id: operationId,
     p_policy_numbers: chunks.map((c) => c.policy_number),
     p_sum_assured_chunks: chunks.map((c) => c.sum_assured),
