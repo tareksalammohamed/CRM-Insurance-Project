@@ -16,6 +16,7 @@ import {
   PROTECTION_INVESTMENT_MAX_SUM_ASSURED_PER_POLICY,
 } from '../../business/policySplit';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { PolicyAssignmentPicker } from '../PolicyAssignmentPicker';
 
 interface PolicyFormDialogProps {
   editingPolicy: Policy | null;
@@ -140,6 +141,7 @@ export function PolicyFormDialog({
 
           <form ref={formRef} onSubmit={handleSubmit(onSubmit)} className="modal-form-scroll p-4 md:p-5 space-y-4">
             <FormReview errors={errors} formRef={formRef} />
+            {!editingPolicy && selectedCustomer?.owner_id && <PolicyAssignmentPicker key={selectedCustomer.owner_id} ownerId={selectedCustomer.owner_id} setValue={setValue} />}
             {!editingPolicy && <ExtractPolicyDataButton formRef={formRef} setValue={setValue} expectedCustomerName={selectedCustomer?.name} />}
 
             {/* ===== مجموعة: هوية الوثيقة ===== */}
