@@ -88,7 +88,7 @@ export async function fetchMonthPayments(monthStr: string): Promise<any[]> {
           installment:installment_id (
             installment_number, is_first,
             policy:policy_id (
-              policy_number, owner_id,
+              policy_number, owner_id, assignment_group_id,
               customer:customer_id ( name )
             )
           )
